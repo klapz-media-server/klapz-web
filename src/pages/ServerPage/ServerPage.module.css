@@ -235,3 +235,13 @@
 .settingAddress {
   width: min(340px, 100%);
 }
+
+.settingDecimal {
+  width: min(160px, 100%);
+}
+
+.advancedToggle {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 8px;
+}

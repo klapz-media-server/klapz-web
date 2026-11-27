@@ -11,6 +11,7 @@ import TextField from '../../components/TextField/TextField';
 import { UPDATE_SERVER_SETTINGS } from '../../graphql/mutations';
 import { SERVER_SETTINGS } from '../../graphql/queries';
 import { formatDate } from '../../utils/format';
+import { decimalCommitValue, visibleSettings } from './serverSettings';
 import { invalidText, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
@@ -18,7 +19,11 @@ import styles from './ServerPage.module.css';
 function SettingControl({ setting, label, disabled, onChange }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(setting.value);
-  useEffect(() => setDraft(setting.value), [setting.value]);
+  const [localError, setLocalError] = useState(null);
+  useEffect(() => {
+    setDraft(setting.value);
+    setLocalError(null);
+  }, [setting.value]);
 
   if (setting.kind === 'BOOLEAN') {
     return (
@@ -66,6 +71,45 @@ function SettingControl({ setting, label, disabled, onChange }) {
         disabled={disabled}
         hint={t('From {{minimum}} to {{maximum}}', { minimum: setting.minimum, maximum: setting.maximum })}
         onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+    );
+  }
+  if (setting.kind === 'DECIMAL') {
+    const commit = () => {
+      const next = decimalCommitValue(setting, draft);
+      if (next === null) {
+        if (draft.trim() !== setting.value) {
+          setLocalError(invalidText(t, setting));
+          setDraft(setting.value);
+        }
+        return;
+      }
+      setLocalError(null);
+      onChange(next);
+    };
+    const hint =
+      setting.decimalMinimum != null && setting.decimalMaximum != null
+        ? t('From {{minimum}} to {{maximum}}', { minimum: setting.decimalMinimum, maximum: setting.decimalMaximum })
+        : undefined;
+    return (
+      <TextField
+        aria-label={label}
+        className={styles.settingDecimal}
+        type="number"
+        inputMode="decimal"
+        step="any"
+        min={setting.decimalMinimum ?? undefined}
+        max={setting.decimalMaximum ?? undefined}
+        value={draft}
+        disabled={disabled}
+        hint={hint}
+        error={localError}
+        onChange={(e) => {
+          setLocalError(null);
+          setDraft(e.target.value);
+        }}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
@@ -150,21 +194,33 @@ function SettingRow({ setting }) {
 export default function ServerSettingsSection({ namespace, intro }) {
   const { t } = useTranslation();
   const { data, loading, error, refetch } = useQuery(SERVER_SETTINGS, { variables: { namespace } });
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorMessage error={error} onRetry={() => refetch()} />;
   const settings = data.server.settings.nodes;
+  const listed = visibleSettings(settings, showAdvanced);
+  const hasAdvanced = settings.some((setting) => setting.advanced);
   return (
     <div>
       {intro && <p className={styles.settingsIntro}>{intro}</p>}
       {settings.length === 0 ? (
         <p className={styles.denied}>{t('No setting here yet.')}</p>
       ) : (
-        <div className={styles.list}>
-          {settings.map((setting) => (
-            <SettingRow key={setting.key} setting={setting} />
-          ))}
-        </div>
+        <>
+          <div className={styles.list}>
+            {listed.map((setting) => (
+              <SettingRow key={setting.key} setting={setting} />
+            ))}
+          </div>
+          {hasAdvanced && (
+            <div className={styles.advancedToggle}>
+              <Button size="sm" variant="ghost" icon="chevronDown" aria-pressed={showAdvanced} onClick={() => setShowAdvanced((open) => !open)}>
+                {t('Advanced')}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
