@@ -140,7 +140,7 @@ describe('ServerSettingsSection', () => {
   it('states the recommended default on each visible tone-mapping row', async () => {
     await renderSection();
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    expect(screen.getByText(/BT\.2390 recommended \(bt2390\)/i)).toBeTruthy();
+    expect(screen.getByText(/bt2390 recommended/i)).toBeTruthy();
     expect(screen.getByText(/0 turns it off \(recommended\)/i)).toBeTruthy();
     expect(screen.getAllByText('Default value').length).toBeGreaterThan(0);
   });

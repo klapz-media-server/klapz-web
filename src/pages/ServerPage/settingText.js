@@ -28,7 +28,9 @@ export function settingText(t, setting) {
     case 'transcoder.tone_mapping.algorithm':
       return {
         title: t('Tone mapping algorithm'),
-        description: t('How HDR peaks are mapped to SDR. BT.2390 recommended (bt2390), as in Plex and Jellyfin.'),
+        description: t('How HDR peaks are mapped to SDR. {{defaultValue}} recommended, as in Plex and Jellyfin.', {
+          defaultValue: setting.defaultValue,
+        }),
       };
     case 'transcoder.tone_mapping.range':
       return {
@@ -43,7 +45,10 @@ export function settingText(t, setting) {
     case 'transcoder.tone_mapping.peak':
       return {
         title: t('Tone mapping peak'),
-        description: t("Overrides the signal peak from the file's metadata. 100 recommended."),
+        description: t(
+          "Signal peak override in multiples of 100 cd/m². {{defaultValue}} (recommended) uses the peak from the file's metadata.",
+          { defaultValue: setting.defaultValue },
+        ),
       };
     case 'transcoder.tone_mapping.parameter':
       return {

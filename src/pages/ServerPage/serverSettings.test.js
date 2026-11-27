@@ -13,13 +13,14 @@ describe('visibleSettings', () => {
 });
 
 describe('decimalDraftValid', () => {
-  const peak = { kind: 'DECIMAL', allowsEmpty: false, decimalMinimum: 0, decimalMaximum: 10000, value: '100' };
+  const peak = { kind: 'DECIMAL', allowsEmpty: false, decimalMinimum: 0, decimalMaximum: 100, value: '0' };
   const parameter = { kind: 'DECIMAL', allowsEmpty: true, decimalMinimum: 0, decimalMaximum: 100, value: '' };
 
   it('accepts a number inside the bounds', () => {
-    expect(decimalDraftValid(peak, '100')).toBe(true);
+    expect(decimalDraftValid(peak, '0')).toBe(true);
     expect(decimalDraftValid(peak, '0.5')).toBe(true);
-    expect(decimalDraftValid(peak, '10001')).toBe(false);
+    expect(decimalDraftValid(peak, '100')).toBe(true);
+    expect(decimalDraftValid(peak, '101')).toBe(false);
     expect(decimalDraftValid(peak, '-1')).toBe(false);
     expect(decimalDraftValid(peak, 'abc')).toBe(false);
   });
@@ -33,12 +34,13 @@ describe('decimalDraftValid', () => {
 });
 
 describe('decimalCommitValue', () => {
-  const peak = { kind: 'DECIMAL', allowsEmpty: false, decimalMinimum: 0, decimalMaximum: 10000, value: '100' };
+  const peak = { kind: 'DECIMAL', allowsEmpty: false, decimalMinimum: 0, decimalMaximum: 100, value: '0' };
   const parameter = { kind: 'DECIMAL', allowsEmpty: true, decimalMinimum: 0, decimalMaximum: 100, value: '1' };
 
   it('returns the trimmed text to save, or null when unchanged or invalid', () => {
-    expect(decimalCommitValue(peak, '100')).toBeNull();
-    expect(decimalCommitValue(peak, ' 200 ')).toBe('200');
+    expect(decimalCommitValue(peak, '0')).toBeNull();
+    expect(decimalCommitValue(peak, ' 50 ')).toBe('50');
+    expect(decimalCommitValue(peak, '101')).toBeNull();
     expect(decimalCommitValue(peak, '')).toBeNull();
     expect(decimalCommitValue(parameter, '')).toBe('');
     expect(decimalCommitValue(parameter, '1')).toBeNull();
