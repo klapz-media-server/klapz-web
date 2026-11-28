@@ -38,7 +38,8 @@ const TONE_SETTINGS = [
     key: 'transcoder.tone_mapping.algorithm',
     kind: 'CHOICE',
     defaultValue: 'hable',
-    value: 'hable',
+    // Not the default: hable ignores the parameter, which would then be hidden.
+    value: 'reinhard',
     choices: ['bt2390', 'hable', 'mobius', 'reinhard', 'clip'],
     advanced: true,
   }),
@@ -172,5 +173,13 @@ describe('ServerSettingsSection', () => {
 
     await renderSection([settingsMock([enabled('true')])]);
     expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
+  });
+
+  it('hides the parameter while the chosen algorithm ignores it', async () => {
+    const hable = TONE_SETTINGS.map((s) => (s.key === 'transcoder.tone_mapping.algorithm' ? { ...s, value: 'hable' } : s));
+    await renderSection([settingsMock(hable)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(screen.getByText('Tone mapping desaturation')).toBeTruthy();
+    expect(screen.queryByText('Tone mapping parameter')).toBeNull();
   });
 });

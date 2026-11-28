@@ -28,7 +28,7 @@ describe('settingText', () => {
     expect(settingText(t, { key: 'transcoder.tone_mapping.peak' }).description).not.toMatch(/recommended/i);
 
     expect(settingText(t, { key: 'transcoder.tone_mapping.parameter' }).title).toBe('Tone mapping parameter');
-    expect(settingText(t, { key: 'transcoder.tone_mapping.parameter' }).description).toMatch(/empty/i);
+    expect(settingText(t, { key: 'transcoder.tone_mapping.parameter' }).description).toMatch(/Automatic/);
     expect(settingText(t, { key: 'transcoder.tone_mapping.parameter' }).description).not.toMatch(/recommended/i);
   });
 
