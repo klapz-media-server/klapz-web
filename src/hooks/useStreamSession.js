@@ -127,6 +127,7 @@ export function useStreamSession({ file, version, request, playbackId }) {
             url: serverUrl(payload.stream.url),
             subtitlesUrl: serverUrl(payload.stream.subtitlesUrl),
             subtitleFiles: (payload.stream.subtitleFiles ?? []).map((f) => ({ ...f, url: serverUrl(f.url) })),
+            markers: payload.stream.markers?.nodes ?? [],
           },
           session: payload.session,
           mime: loadMime,

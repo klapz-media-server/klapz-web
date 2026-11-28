@@ -242,6 +242,43 @@ button.time:hover {
   font-weight: 700;
 }
 
+/* ---------- skip intro / credits ---------- */
+
+/* Above the control bar, and still there when the chrome hides: the moment to skip passes. */
+.skipMarker {
+  position: absolute;
+  right: var(--player-gutter);
+  bottom: 130px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px 0 22px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(251, 245, 236, 0.35);
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  transition:
+    bottom 0.3s var(--ease),
+    background 0.15s var(--ease),
+    color 0.15s var(--ease);
+  animation: fadeIn 0.3s var(--ease);
+}
+
+.skipMarker:hover,
+.skipMarker:focus-visible {
+  background: var(--color-text-primary);
+  color: var(--color-wine-deep);
+}
+
+.player[data-idle] .skipMarker {
+  bottom: 48px;
+}
+
 /* ---------- idle: hide chrome ---------- */
 
 .player[data-idle] .top {
