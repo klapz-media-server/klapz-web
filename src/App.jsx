@@ -8,6 +8,7 @@ import HomePage from './pages/HomePage/HomePage';
 import LibraryPage from './pages/LibraryPage/LibraryPage';
 import MoviePage from './pages/MoviePage/MoviePage';
 import NotFoundPage from './pages/NotFoundPage/NotFoundPage';
+import OAuthPage from './pages/OAuthPage/OAuthPage';
 import PlayerPage from './pages/PlayerPage/PlayerPage';
 import SearchPage from './pages/SearchPage/SearchPage';
 import ServerPage from './pages/ServerPage/ServerPage';
@@ -17,6 +18,9 @@ import ShowPage from './pages/ShowPage/ShowPage';
 const router = createBrowserRouter([
   // Choosing the server comes first: everything else talks to it.
   { path: 'connect', element: <ConnectPage /> },
+  // An MCP client's sign-in, which the server serving this app sends here: it talks to that
+  // server, whichever one the app was set to.
+  { path: 'oauth/authorize', element: <OAuthPage /> },
   {
     element: <ServerGate />,
     children: [

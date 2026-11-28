@@ -76,21 +76,6 @@
   gap: 8px;
 }
 
-.copyRow {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  max-width: 560px;
-}
-
-.copyRow button {
-  height: 42px;
-}
-
-.grow {
-  flex: 1;
-}
-
 .actions {
   display: flex;
   gap: 8px;
