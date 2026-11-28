@@ -937,3 +937,13 @@ export const LANGUAGES = gql`
     }
   }
 `;
+
+/** The MCP client an OAuth request names, null when the request must be refused. */
+export const MCP_CLIENT = gql`
+  query McpClient($clientId: String!, $redirectUri: String!) {
+    mcpClient(clientId: $clientId, redirectUri: $redirectUri) {
+      name
+      redirectHost
+    }
+  }
+`;

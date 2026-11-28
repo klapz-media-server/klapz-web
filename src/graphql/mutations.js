@@ -404,6 +404,57 @@ export const FORGET_JELLYFIN_DEVICE = gql`
   }
 `;
 
+export const CONNECT_MCP = gql`
+  mutation ConnectMcp($userId: ID!) {
+    connectExtension(userId: $userId, extension: MCP) {
+      userExtension {
+        extension
+        enabled
+      }
+    }
+  }
+`;
+
+export const DISABLE_MCP = gql`
+  mutation DisableMcp($userId: ID!) {
+    disableExtension(userId: $userId, extension: MCP)
+  }
+`;
+
+/** Revokes an MCP client the user approved: its tokens open nothing more. */
+export const REVOKE_MCP_CLIENT = gql`
+  mutation RevokeMcpClient($userId: ID!, $deviceId: String!) {
+    forgetExtensionDevice(userId: $userId, extension: MCP, deviceId: $deviceId)
+  }
+`;
+
+/** The page asking the user answers an MCP client's OAuth request: where to send the browser. */
+export const APPROVE_MCP_CLIENT = gql`
+  mutation ApproveMcpClient($input: AnswerMcpClientInput!) {
+    approveMcpClient(input: $input) {
+      redirectTo
+      userErrors {
+        field
+        message
+        code
+      }
+    }
+  }
+`;
+
+export const DECLINE_MCP_CLIENT = gql`
+  mutation DeclineMcpClient($input: AnswerMcpClientInput!) {
+    declineMcpClient(input: $input) {
+      redirectTo
+      userErrors {
+        field
+        message
+        code
+      }
+    }
+  }
+`;
+
 export const SET_PASSWORD = gql`
   mutation SetPassword($input: SetPasswordInput!) {
     setPassword(input: $input) {
