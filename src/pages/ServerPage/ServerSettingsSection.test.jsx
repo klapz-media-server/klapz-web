@@ -102,7 +102,7 @@ describe('ServerSettingsSection', () => {
     expect(screen.getByText('Tone mapping parameter')).toBeTruthy();
   });
 
-  it('renders a DECIMAL control with its bounds and accepts an empty value when allowed', async () => {
+  it('goes back to Automatic for an optional DECIMAL with one click', async () => {
     let saved;
     const updateMock = {
       request: {
@@ -131,10 +131,25 @@ describe('ServerSettingsSection', () => {
     const input = screen.getByRole('spinbutton', { name: 'Tone mapping parameter' });
     expect(input).toHaveProperty('value', '2');
     expect(screen.getByText('From 0 to 100')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Custom' }).getAttribute('aria-checked')).toBe('true');
 
+    // Emptying the field is not Automatic: nothing is sent.
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.blur(input);
+    expect(saved).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Automatic' }));
     await waitFor(() => expect(saved).toBe(true));
+  });
+
+  it('shows no number field for an optional DECIMAL left on Automatic until Custom is chosen', async () => {
+    await renderSection();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(screen.getByRole('radio', { name: 'Automatic' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('spinbutton', { name: 'Tone mapping parameter' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
+    expect(screen.getByRole('spinbutton', { name: 'Tone mapping parameter' })).toBeTruthy();
   });
 
   it('shows Recommended from each setting defaultValue, not hardcoded in the copy', async () => {

@@ -240,6 +240,13 @@
   width: min(160px, 100%);
 }
 
+.settingOptional {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
 .advancedList {
   margin-top: 8px;
 }

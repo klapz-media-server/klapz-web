@@ -20,9 +20,11 @@ function SettingControl({ setting, label, disabled, onChange }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(setting.value);
   const [localError, setLocalError] = useState(null);
+  const [custom, setCustom] = useState(setting.value !== '');
   useEffect(() => {
     setDraft(setting.value);
     setLocalError(null);
+    setCustom(setting.value !== '');
   }, [setting.value]);
 
   if (setting.kind === 'BOOLEAN') {
@@ -78,6 +80,8 @@ function SettingControl({ setting, label, disabled, onChange }) {
   }
   if (setting.kind === 'DECIMAL') {
     const commit = () => {
+      // With Custom chosen, an empty field is a value still to type, not Automatic.
+      if (setting.allowsEmpty && draft.trim() === '') return;
       const next = decimalCommitValue(setting, draft);
       if (next === null) {
         if (draft.trim() !== setting.value) {
@@ -93,7 +97,7 @@ function SettingControl({ setting, label, disabled, onChange }) {
       setting.decimalMinimum != null && setting.decimalMaximum != null
         ? t('From {{minimum}} to {{maximum}}', { minimum: setting.decimalMinimum, maximum: setting.decimalMaximum })
         : undefined;
-    return (
+    const field = (
       <TextField
         aria-label={label}
         className={styles.settingDecimal}
@@ -105,8 +109,8 @@ function SettingControl({ setting, label, disabled, onChange }) {
         value={draft}
         disabled={disabled}
         hint={hint}
-        placeholder={setting.allowsEmpty ? recommendedLabel(t, setting) : undefined}
         error={localError}
+        autoFocus={setting.allowsEmpty && setting.value === ''}
         onChange={(e) => {
           setLocalError(null);
           setDraft(e.target.value);
@@ -114,6 +118,32 @@ function SettingControl({ setting, label, disabled, onChange }) {
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
+    );
+    if (!setting.allowsEmpty) return field;
+    return (
+      <div className={styles.settingOptional}>
+        <SegmentedControl
+          label={label}
+          disabled={disabled}
+          options={[
+            { value: 'auto', label: recommendedLabel(t, { ...setting, defaultValue: '' }) },
+            { value: 'custom', label: t('Custom'), tone: 'accent' },
+          ]}
+          value={custom ? 'custom' : 'auto'}
+          onChange={(mode) => {
+            setLocalError(null);
+            if (mode === 'custom') {
+              setCustom(true);
+            } else if (setting.value === '') {
+              setCustom(false);
+              setDraft('');
+            } else {
+              onChange('');
+            }
+          }}
+        />
+        {custom && field}
+      </div>
     );
   }
   return (
