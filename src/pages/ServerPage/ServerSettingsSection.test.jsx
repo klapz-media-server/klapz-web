@@ -143,7 +143,7 @@ describe('ServerSettingsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     expect(screen.getByText('Recommended: hable')).toBeTruthy();
     expect(screen.getAllByText('Recommended: 0').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Recommended: Algorithm's own value")).toBeTruthy();
+    expect(screen.getByText('Recommended: Automatic')).toBeTruthy();
     expect(screen.getByText(/0 turns it off\./i)).toBeTruthy();
     expect(screen.queryByText(/recommended\)/i)).toBeNull();
   });

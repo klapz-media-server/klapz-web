@@ -51,8 +51,10 @@ export function settingText(t, setting) {
     case 'transcoder.tone_mapping.parameter':
       return {
         title: t('Tone mapping parameter'),
-        description: t("Algorithm-specific tuning. Empty uses the algorithm's own value."),
-        emptyLabel: t("Algorithm's own value"),
+        description: t(
+          "Adjusts the chosen algorithm: contrast for reinhard (0.5 by default), the point below which colours stay unchanged for mobius (0.3), a factor applied before clipping for clip (1). No effect with hable and bt2390. Leave empty to use the algorithm's default.",
+        ),
+        emptyLabel: t('Automatic'),
       };
     default:
       return { title: setting.key, description: setting.description };

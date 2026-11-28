@@ -45,7 +45,7 @@ describe('recommendedLabel', () => {
     expect(recommendedLabel(t, { kind: 'DECIMAL', defaultValue: '0' })).toBe('0');
     expect(recommendedLabel(t, { kind: 'DECIMAL', defaultValue: '' })).toBe('empty');
     expect(recommendedLabel(t, { key: 'transcoder.tone_mapping.parameter', kind: 'DECIMAL', defaultValue: '' })).toBe(
-      "Algorithm's own value",
+      'Automatic',
     );
   });
 });
