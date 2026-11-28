@@ -1,6 +1,9 @@
 /**
  * The title and explanation of a server setting, in the interface's language. A key the
  * client does not know yet shows as the server describes it, in English.
+ *
+ * Recommended values are not stated here: the settings page shows them from
+ * `setting.defaultValue` (see `recommendedLabel`).
  */
 export function settingText(t, setting) {
   switch (setting.key) {
@@ -21,43 +24,49 @@ export function settingText(t, setting) {
     case 'transcoder.tone_mapping.enabled':
       return {
         title: t('HDR tone mapping'),
-        description: t(
-          'Convert HDR to SDR when a client cannot display HDR. On by default. Applies from the next playback.',
-        ),
+        description: t('Convert HDR to SDR when a client cannot display HDR. Applies from the next playback.'),
       };
     case 'transcoder.tone_mapping.algorithm':
       return {
         title: t('Tone mapping algorithm'),
-        description: t('How HDR peaks are mapped to SDR. {{defaultValue}} recommended, as in Plex and Jellyfin.', {
-          defaultValue: setting.defaultValue,
-        }),
+        description: t('How HDR peaks are mapped to SDR.'),
       };
     case 'transcoder.tone_mapping.range':
       return {
         title: t('Tone mapping range'),
-        description: t("Output colour range after tone mapping. AUTO recommended; it keeps the input's range."),
+        description: t("Output colour range after tone mapping. AUTO keeps the input's range."),
       };
     case 'transcoder.tone_mapping.desaturation':
       return {
         title: t('Tone mapping desaturation'),
-        description: t('Desaturate colours brighter than this level. 0 turns it off (recommended).'),
+        description: t('Desaturate colours brighter than this level. 0 turns it off.'),
       };
     case 'transcoder.tone_mapping.peak':
       return {
         title: t('Tone mapping peak'),
         description: t(
-          "Signal peak override in multiples of 100 cd/m². {{defaultValue}} (recommended) uses the peak from the file's metadata.",
-          { defaultValue: setting.defaultValue },
+          "Signal peak override in multiples of 100 cd/m². 0 uses the peak from the file's metadata.",
         ),
       };
     case 'transcoder.tone_mapping.parameter':
       return {
         title: t('Tone mapping parameter'),
-        description: t("Algorithm-specific tuning. Leave empty (recommended) to use the algorithm's own value."),
+        description: t("Algorithm-specific tuning. Empty uses the algorithm's own value."),
       };
     default:
       return { title: setting.key, description: setting.description };
   }
+}
+
+/**
+ * How to show a setting's recommended value (`defaultValue` from the API). CHOICE uses
+ * the choice text; BOOLEAN uses On/Off; an empty string is named as empty.
+ */
+export function recommendedLabel(t, setting) {
+  const value = setting.defaultValue ?? '';
+  if (setting.kind === 'BOOLEAN') return value === 'true' ? t('On') : t('Off');
+  if (value === '') return t('empty');
+  return value;
 }
 
 /** Why the server refused a value, in the terms of the setting's kind. */

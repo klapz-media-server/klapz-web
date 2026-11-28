@@ -12,7 +12,7 @@ import { UPDATE_SERVER_SETTINGS } from '../../graphql/mutations';
 import { SERVER_SETTINGS } from '../../graphql/queries';
 import { formatDate } from '../../utils/format';
 import { decimalCommitValue, visibleSettings } from './serverSettings';
-import { invalidText, settingText } from './settingText';
+import { invalidText, recommendedLabel, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
 /** The control a setting's kind calls for. `onChange` receives the new value as text. */
@@ -163,6 +163,7 @@ function SettingRow({ setting }) {
     >
       <div className={styles.settingFoot}>
         <code className={styles.settingKey}>{setting.key}</code>
+        <span>{t('Recommended: {{value}}', { value: recommendedLabel(t, setting) })}</span>
         {setting.isDefault ? (
           <span>{t('Default value')}</span>
         ) : (

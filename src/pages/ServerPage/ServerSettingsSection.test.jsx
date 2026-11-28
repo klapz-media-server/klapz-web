@@ -37,8 +37,8 @@ const TONE_SETTINGS = [
   setting({
     key: 'transcoder.tone_mapping.algorithm',
     kind: 'CHOICE',
-    defaultValue: 'bt2390',
-    value: 'bt2390',
+    defaultValue: 'hable',
+    value: 'hable',
     choices: ['bt2390', 'hable', 'mobius', 'reinhard', 'clip'],
     advanced: true,
   }),
@@ -137,11 +137,14 @@ describe('ServerSettingsSection', () => {
     await waitFor(() => expect(saved).toBe(true));
   });
 
-  it('states the recommended default on each visible tone-mapping row', async () => {
+  it('shows Recommended from each setting defaultValue, not hardcoded in the copy', async () => {
     await renderSection();
+    expect(screen.getByText('Recommended: On')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    expect(screen.getByText(/bt2390 recommended/i)).toBeTruthy();
-    expect(screen.getByText(/0 turns it off \(recommended\)/i)).toBeTruthy();
-    expect(screen.getAllByText('Default value').length).toBeGreaterThan(0);
+    expect(screen.getByText('Recommended: hable')).toBeTruthy();
+    expect(screen.getAllByText('Recommended: 0').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Recommended: empty')).toBeTruthy();
+    expect(screen.getByText(/0 turns it off\./i)).toBeTruthy();
+    expect(screen.queryByText(/recommended\)/i)).toBeNull();
   });
 });
