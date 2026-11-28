@@ -199,6 +199,7 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
       onPlayerError={onPlayerError}
       positionRef={positionRef}
       durationHintMs={version.durationMs ?? item.durationMs}
+      markers={stream?.markers}
     />
   );
 }

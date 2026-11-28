@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFullscreen } from '../../hooks/useFullscreen';
 import { useIdle } from '../../hooks/useIdle';
@@ -7,6 +7,7 @@ import { useShakaPlayer } from '../../hooks/useShakaPlayer';
 import { useShakaTrackOptions } from '../../hooks/useShakaTrackOptions';
 import { artworkUrl } from '../../utils/artwork';
 import { formatClock } from '../../utils/format';
+import { skippableSpans, spanAt } from '../../utils/markers';
 import { stopThemeMusic } from '../../utils/themeMusic';
 import { withManifestDelivery } from '../../utils/playback';
 import Icon from '../Icon/Icon';
@@ -53,6 +54,8 @@ function withPlayerQualities(trackOptions, shakaOptions, shakaState) {
  * - `preparing`: the caller is (re)starting the stream; `error`: it failed.
  * - `onPlaybackState({ state, positionMs, durationMs })`: on play / pause /
  *   buffering and every 10 s; `positionRef` holds the current time.
+ * - `markers`: the stream's intros and credits (`stream.markers`), offered to
+ *   skip while they play.
  */
 export default function VideoPlayer({
   src,
@@ -72,6 +75,7 @@ export default function VideoPlayer({
   onPlayerError,
   positionRef,
   durationHintMs,
+  markers,
 }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
@@ -186,6 +190,16 @@ export default function VideoPlayer({
     flash('subtitles', next.label);
   }, [options.text, flash]);
 
+  // "Skip intro" / "Skip credits" while one plays.
+  const spans = useMemo(() => skippableSpans(markers), [markers]);
+  const skippable = media.started && !media.ended ? spanAt(spans, media.currentTime) : null;
+  const skipLabels = { INTRO: t('Skip intro'), CREDITS: t('Skip credits'), COMMERCIAL: t('Skip ad') };
+  const skipMarker = useCallback(() => {
+    if (!skippable) return;
+    media.seek(skippable.end);
+    flash('forward', null, 'right');
+  }, [skippable, media, flash]);
+
   // Keyboard shortcuts, YouTube / Plex style.
   useEffect(() => {
     const onKey = (e) => {
@@ -207,6 +221,7 @@ export default function VideoPlayer({
         c: cycleSubtitles,
         p: togglePip,
         i: () => setSettingsTab((tab) => (tab === 'info' ? null : 'info')),
+        s: skipMarker,
       };
       const action = actions[e.key] ?? actions[e.key.toLowerCase()];
       if (!action) return;
@@ -215,7 +230,7 @@ export default function VideoPlayer({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [togglePlay, skip, changeVolume, media, flash, toggleFullscreen, cycleSubtitles, togglePip]);
+  }, [togglePlay, skip, changeVolume, media, flash, toggleFullscreen, cycleSubtitles, togglePip, skipMarker]);
 
   const toggleSettings = (tab) => setSettingsTab((current) => (current === tab ? null : tab));
   const closeSettings = useCallback(() => setSettingsTab(null), []);
@@ -282,6 +297,13 @@ export default function VideoPlayer({
             {t('Back')}
           </button>
         </div>
+      )}
+
+      {skippable && (
+        <button key={skippable.id} type="button" className={styles.skipMarker} onClick={skipMarker}>
+          {skipLabels[skippable.kind]}
+          <Icon name="forward" size={20} />
+        </button>
       )}
 
       <div className={styles.bottom}>

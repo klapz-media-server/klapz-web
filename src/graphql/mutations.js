@@ -46,6 +46,15 @@ export const START_STREAM = gql`
         audioBitrate
         width
         height
+        markers {
+          nodes {
+            id
+            kind
+            startMs
+            endMs
+            final
+          }
+        }
       }
       session {
         id
