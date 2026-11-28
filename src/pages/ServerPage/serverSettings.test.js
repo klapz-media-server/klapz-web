@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { decimalCommitValue, decimalDraftValid, visibleSettings } from './serverSettings';
+import { decimalCommitValue, decimalDraftValid, splitSettings } from './serverSettings';
 
 const basic = { key: 'transcoder.tone_mapping.enabled', advanced: false };
 const advanced = { key: 'transcoder.tone_mapping.peak', advanced: true };
 
-describe('visibleSettings', () => {
-  it('hides advanced settings until the toggle is on', () => {
-    const all = [basic, advanced];
-    expect(visibleSettings(all, false).map((s) => s.key)).toEqual([basic.key]);
-    expect(visibleSettings(all, true).map((s) => s.key)).toEqual([basic.key, advanced.key]);
+describe('splitSettings', () => {
+  it('keeps advanced settings apart, each group in the API order', () => {
+    const other = { key: 'transcoder.tone_mapping.algorithm', advanced: true };
+    const { basic: shown, advanced: hidden } = splitSettings([other, basic, advanced]);
+    expect(shown.map((s) => s.key)).toEqual([basic.key]);
+    expect(hidden.map((s) => s.key)).toEqual([other.key, advanced.key]);
   });
 });
 

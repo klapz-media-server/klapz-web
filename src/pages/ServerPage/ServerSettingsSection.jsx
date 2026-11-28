@@ -11,7 +11,7 @@ import TextField from '../../components/TextField/TextField';
 import { UPDATE_SERVER_SETTINGS } from '../../graphql/mutations';
 import { SERVER_SETTINGS } from '../../graphql/queries';
 import { formatDate } from '../../utils/format';
-import { decimalCommitValue, visibleSettings } from './serverSettings';
+import { decimalCommitValue, splitSettings } from './serverSettings';
 import { invalidText, recommendedLabel, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
@@ -105,6 +105,7 @@ function SettingControl({ setting, label, disabled, onChange }) {
         value={draft}
         disabled={disabled}
         hint={hint}
+        placeholder={setting.allowsEmpty ? recommendedLabel(t, setting) : undefined}
         error={localError}
         onChange={(e) => {
           setLocalError(null);
@@ -173,9 +174,11 @@ function SettingRow({ setting }) {
                 ? t('Changed by {{username}} on {{date}}', { username: setting.updatedBy.username, date: formatDate(setting.updatedAt) })
                 : t('Changed on {{date}}', { date: formatDate(setting.updatedAt) })}
             </span>
-            <Button size="sm" variant="ghost" icon="replay" disabled={loading} onClick={() => save(null)}>
-              {setting.defaultValue === '' ? t('Clear') : t('Back to {{value}}', { value: setting.defaultValue })}
-            </Button>
+            {setting.value !== setting.defaultValue && (
+              <Button size="sm" variant="ghost" icon="replay" disabled={loading} onClick={() => save(null)}>
+                {setting.defaultValue === '' ? t('Clear') : t('Back to {{value}}', { value: recommendedLabel(t, setting) })}
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -200,8 +203,7 @@ export default function ServerSettingsSection({ namespace, intro }) {
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorMessage error={error} onRetry={() => refetch()} />;
   const settings = data.server.settings.nodes;
-  const listed = visibleSettings(settings, showAdvanced);
-  const hasAdvanced = settings.some((setting) => setting.advanced);
+  const { basic, advanced } = splitSettings(settings);
   return (
     <div>
       {intro && <p className={styles.settingsIntro}>{intro}</p>}
@@ -210,15 +212,28 @@ export default function ServerSettingsSection({ namespace, intro }) {
       ) : (
         <>
           <div className={styles.list}>
-            {listed.map((setting) => (
+            {basic.map((setting) => (
               <SettingRow key={setting.key} setting={setting} />
             ))}
           </div>
-          {hasAdvanced && (
+          {advanced.length > 0 && (
             <div className={styles.advancedToggle}>
-              <Button size="sm" variant="ghost" icon="chevronDown" aria-pressed={showAdvanced} onClick={() => setShowAdvanced((open) => !open)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="chevronDown"
+                aria-pressed={showAdvanced}
+                onClick={() => setShowAdvanced((open) => !open)}
+              >
                 {t('Advanced')}
               </Button>
+            </div>
+          )}
+          {showAdvanced && (
+            <div className={[styles.list, styles.advancedList].join(' ')}>
+              {advanced.map((setting) => (
+                <SettingRow key={setting.key} setting={setting} />
+              ))}
             </div>
           )}
         </>

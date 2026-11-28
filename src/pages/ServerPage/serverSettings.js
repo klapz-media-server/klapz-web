@@ -1,9 +1,13 @@
 /**
- * Which settings of a namespace the page lists. Advanced ones stay hidden until the
- * section's Advanced toggle is on.
+ * A namespace's settings split into the ones always listed and the advanced ones, listed
+ * under the Advanced toggle. Each keeps the API's order, so opening the toggle never
+ * reorders the basic ones.
  */
-export function visibleSettings(settings, showAdvanced) {
-  return showAdvanced ? settings : settings.filter((setting) => !setting.advanced);
+export function splitSettings(settings) {
+  return {
+    basic: settings.filter((setting) => !setting.advanced),
+    advanced: settings.filter((setting) => setting.advanced),
+  };
 }
 
 /**

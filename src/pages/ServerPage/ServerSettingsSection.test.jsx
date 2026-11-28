@@ -143,8 +143,19 @@ describe('ServerSettingsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     expect(screen.getByText('Recommended: hable')).toBeTruthy();
     expect(screen.getAllByText('Recommended: 0').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Recommended: empty')).toBeTruthy();
+    expect(screen.getByText("Recommended: Algorithm's own value")).toBeTruthy();
     expect(screen.getByText(/0 turns it off\./i)).toBeTruthy();
     expect(screen.queryByText(/recommended\)/i)).toBeNull();
+  });
+
+  it('offers to go back to the default only when the chosen value differs from it', async () => {
+    const enabled = (value) =>
+      setting({ key: 'transcoder.tone_mapping.enabled', kind: 'BOOLEAN', defaultValue: 'true', value, isDefault: false });
+    await renderSection([settingsMock([enabled('false')])]);
+    expect(screen.getByRole('button', { name: 'Back to On' })).toBeTruthy();
+    cleanup();
+
+    await renderSection([settingsMock([enabled('true')])]);
+    expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
   });
 });

@@ -52,6 +52,7 @@ export function settingText(t, setting) {
       return {
         title: t('Tone mapping parameter'),
         description: t("Algorithm-specific tuning. Empty uses the algorithm's own value."),
+        emptyLabel: t("Algorithm's own value"),
       };
     default:
       return { title: setting.key, description: setting.description };
@@ -60,12 +61,13 @@ export function settingText(t, setting) {
 
 /**
  * How to show a setting's recommended value (`defaultValue` from the API). CHOICE uses
- * the choice text; BOOLEAN uses On/Off; an empty string is named as empty.
+ * the choice text; BOOLEAN uses On/Off; an empty string uses the setting's own name for
+ * it when it has one (what empty means for it), else "empty".
  */
 export function recommendedLabel(t, setting) {
   const value = setting.defaultValue ?? '';
   if (setting.kind === 'BOOLEAN') return value === 'true' ? t('On') : t('Off');
-  if (value === '') return t('empty');
+  if (value === '') return settingText(t, setting).emptyLabel ?? t('empty');
   return value;
 }
 
