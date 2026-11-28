@@ -68,7 +68,7 @@
   "Advanced": "Advanced",
   "Aired on": "Aired on",
   "Automatic": "Automatic",
-  "Adjusts the chosen algorithm: contrast for reinhard (0.5 by default), the point below which colours stay unchanged for mobius (0.3), a factor applied before clipping for clip (1). No effect with hable and bt2390. Leave empty to use the algorithm's default.": "Adjusts the chosen algorithm: contrast for reinhard (0.5 by default), the point below which colours stay unchanged for mobius (0.3), a factor applied before clipping for clip (1). No effect with hable and bt2390. Leave empty to use the algorithm's default.",
+  "Adjusts the chosen algorithm: contrast for reinhard (0.5 by default), the point below which colours stay unchanged for mobius (0.3), a factor applied before clipping for clip (1). No effect with hable and bt2390. Automatic uses the algorithm's default.": "Adjusts the chosen algorithm: contrast for reinhard (0.5 by default), the point below which colours stay unchanged for mobius (0.3), a factor applied before clipping for clip (1). No effect with hable and bt2390. Automatic uses the algorithm's default.",
   "All": "All",
   "Allow all": "Allow all",
   "Already have an account?": "Already have an account?",

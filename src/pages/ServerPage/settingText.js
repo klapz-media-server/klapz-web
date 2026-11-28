@@ -52,7 +52,7 @@ export function settingText(t, setting) {
       return {
         title: t('Tone mapping parameter'),
         description: t(
-          "Adjusts the chosen algorithm: contrast for reinhard (0.5 by default), the point below which colours stay unchanged for mobius (0.3), a factor applied before clipping for clip (1). No effect with hable and bt2390. Leave empty to use the algorithm's default.",
+          "Adjusts the chosen algorithm: contrast for reinhard (0.5 by default), the point below which colours stay unchanged for mobius (0.3), a factor applied before clipping for clip (1). No effect with hable and bt2390. Automatic uses the algorithm's default.",
         ),
         emptyLabel: t('Automatic'),
       };
