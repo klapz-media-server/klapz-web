@@ -26,7 +26,7 @@ function setting(partial) {
     maximum: partial.maximum ?? null,
     decimalMinimum: partial.decimalMinimum ?? null,
     decimalMaximum: partial.decimalMaximum ?? null,
-    allowsEmpty: partial.allowsEmpty ?? false,
+    optional: partial.optional ?? false,
     advanced: partial.advanced ?? false,
     updatedAt: null,
     updatedBy: null,
@@ -61,7 +61,7 @@ const TONE_SETTINGS = [
     value: '',
     decimalMinimum: 0,
     decimalMaximum: 100,
-    allowsEmpty: true,
+    optional: true,
     advanced: true,
   }),
 ];
@@ -117,7 +117,7 @@ describe('ServerSettingsSection tone mapping', () => {
         return {
           data: {
             updateServerSettings: {
-              settings: [setting({ key: 'transcoder.tone_mapping.parameter', kind: 'DECIMAL', allowsEmpty: true, advanced: true, value: '', defaultValue: '' })],
+              settings: [setting({ key: 'transcoder.tone_mapping.parameter', kind: 'DECIMAL', optional: true, advanced: true, value: '', defaultValue: '' })],
               userErrors: [],
             },
           },
@@ -201,7 +201,6 @@ const crf = {
   maximum: '51',
   decimalMinimum: null,
   decimalMaximum: null,
-  allowsEmpty: false,
   advanced: false,
   updatedAt: null,
   updatedBy: null,

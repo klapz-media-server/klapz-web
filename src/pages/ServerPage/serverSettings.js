@@ -35,7 +35,7 @@ export function settingApplies(setting, settings) {
  */
 export function decimalDraftValid(setting, draft) {
   const text = draft.trim();
-  if (text === '') return setting.allowsEmpty === true;
+  if (text === '') return setting.optional === true;
   if (!/^-?(?:\d+|\d*\.\d+)$/.test(text)) return false;
   const n = Number(text);
   if (!Number.isFinite(n)) return false;

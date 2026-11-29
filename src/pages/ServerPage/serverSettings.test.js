@@ -37,8 +37,8 @@ describe('splitSettings', () => {
 });
 
 describe('decimalDraftValid', () => {
-  const peak = { kind: 'DECIMAL', allowsEmpty: false, decimalMinimum: 0, decimalMaximum: 100, value: '0' };
-  const parameter = { kind: 'DECIMAL', allowsEmpty: true, decimalMinimum: 0, decimalMaximum: 100, value: '' };
+  const peak = { kind: 'DECIMAL', optional: false, decimalMinimum: 0, decimalMaximum: 100, value: '0' };
+  const parameter = { kind: 'DECIMAL', optional: true, decimalMinimum: 0, decimalMaximum: 100, value: '' };
 
   it('accepts a number inside the bounds', () => {
     expect(decimalDraftValid(peak, '0')).toBe(true);
@@ -58,8 +58,8 @@ describe('decimalDraftValid', () => {
 });
 
 describe('decimalCommitValue', () => {
-  const peak = { kind: 'DECIMAL', allowsEmpty: false, decimalMinimum: 0, decimalMaximum: 100, value: '0' };
-  const parameter = { kind: 'DECIMAL', allowsEmpty: true, decimalMinimum: 0, decimalMaximum: 100, value: '1' };
+  const peak = { kind: 'DECIMAL', optional: false, decimalMinimum: 0, decimalMaximum: 100, value: '0' };
+  const parameter = { kind: 'DECIMAL', optional: true, decimalMinimum: 0, decimalMaximum: 100, value: '1' };
 
   it('returns the trimmed text to save, or null when unchanged or invalid', () => {
     expect(decimalCommitValue(peak, '0')).toBeNull();

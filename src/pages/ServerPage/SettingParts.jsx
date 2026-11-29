@@ -90,7 +90,7 @@ export function SettingControl({ setting, label, disabled, error, onChange }) {
   if (setting.kind === 'DECIMAL') {
     const commit = () => {
       // With Custom chosen, an empty field is a value still to type, not Automatic.
-      if (setting.allowsEmpty && draft.trim() === '') return;
+      if (setting.optional && draft.trim() === '') return;
       const next = decimalCommitValue(setting, draft);
       if (next === null) {
         if (draft.trim() !== setting.value) {
@@ -119,7 +119,7 @@ export function SettingControl({ setting, label, disabled, error, onChange }) {
         disabled={disabled}
         hint={hint}
         error={localError || error}
-        autoFocus={setting.allowsEmpty && setting.value === ''}
+        autoFocus={setting.optional && setting.value === ''}
         onChange={(e) => {
           setLocalError(null);
           setDraft(e.target.value);
@@ -128,7 +128,7 @@ export function SettingControl({ setting, label, disabled, error, onChange }) {
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
     );
-    if (!setting.allowsEmpty) return field;
+    if (!setting.optional) return field;
     return (
       <div className={styles.settingOptional}>
         <SegmentedControl

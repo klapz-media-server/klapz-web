@@ -890,7 +890,6 @@ export const SERVER_SETTING_FIELDS = `
   maximum
   decimalMinimum
   decimalMaximum
-  allowsEmpty
   advanced
   updatedAt
   updatedBy {
