@@ -7,10 +7,10 @@ import { VIEWER } from '../../graphql/queries';
 import { activeServer } from '../../servers/serverStore';
 import { formatDate } from '../../utils/format';
 import Button from '../Button/Button';
+import CopyField from '../CopyField/CopyField';
 import Dialog from '../Dialog/Dialog';
 import Icon from '../Icon/Icon';
 import SettingsSection from '../SettingsSection/SettingsSection';
-import TextField from '../TextField/TextField';
 import styles from './JellyfinSettings.module.css';
 
 const refetch = { refetchQueries: [{ query: VIEWER }], awaitRefetchQueries: true };
@@ -25,27 +25,6 @@ export function jellyfinAddress(base = activeServer()?.url ?? window.location.or
 
 export function jellyfinOf(user) {
   return user?.extensions.nodes.find((e) => e.extension === 'JELLYFIN') ?? null;
-}
-
-function CopyField({ label, value }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      /* the field stays selectable */
-    }
-  };
-  return (
-    <div className={styles.copyRow}>
-      <TextField className={styles.grow} label={label} readOnly value={value} onFocus={(e) => e.target.select()} />
-      <Button icon={copied ? 'check' : 'share'} onClick={copy}>
-        {copied ? t('Copied') : t('Copy')}
-      </Button>
-    </div>
-  );
 }
 
 function Devices({ user, devices }) {

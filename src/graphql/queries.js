@@ -408,7 +408,14 @@ export const PLAYER_ITEM = gql`
         id
         kind
         codec
-        language
+        language {
+          tag
+          language
+          script
+          region
+          name
+          nativeName
+        }
         title
         channels
         isDefault
@@ -565,7 +572,14 @@ export const ADMIN_USERS = gql`
         id
         title
         kind
-        language
+        language {
+          tag
+          language
+          script
+          region
+          name
+          nativeName
+        }
         scanning
         roots {
           id
@@ -584,12 +598,64 @@ export const LIBRARY_SETTINGS = gql`
       ... on Library {
         title
         kind
-        language
+        language {
+          tag
+          language
+          script
+          region
+          name
+          nativeName
+        }
         scanning
         roots {
           id
           path
         }
+      }
+    }
+  }
+`;
+
+/** What `LibrarySettingsDialog` shows of a library's setting, so a change's answer replaces it. */
+export const LIBRARY_SETTING_FIELDS = `
+  key
+  description
+  kind
+  value
+  isInherited
+  serverValue
+  updatedAt
+  updatedBy {
+    id
+    username
+  }
+`;
+
+/** What `LibrarySettingsDialog` shows of a library: its settings in one namespace, and how far its files are read. */
+export const LIBRARY_ANALYSIS_FIELDS = `
+  id
+  title
+  settings(namespace: $namespace) {
+    nodes {
+      ${LIBRARY_SETTING_FIELDS}
+    }
+  }
+  analysis {
+    fileCount
+    readFileCount
+    completeFileCount
+    reading
+    failure
+  }
+`;
+
+/** The settings a library holds in one namespace (`analysis`…), for the server's owners. */
+export const LIBRARY_ANALYSIS_SETTINGS = gql`
+  query LibraryAnalysisSettings($id: ID!, $namespace: String) {
+    node(id: $id) {
+      id
+      ... on Library {
+        ${LIBRARY_ANALYSIS_FIELDS}
       }
     }
   }
@@ -814,9 +880,11 @@ export const SERVER_SETTING_FIELDS = `
   key
   description
   kind
+  perLibrary
   value
   defaultValue
   isDefault
+  optional
   choices
   minimum
   maximum
@@ -841,6 +909,45 @@ export const SERVER_SETTINGS = gql`
           ${SERVER_SETTING_FIELDS}
         }
       }
+    }
+  }
+`;
+
+/**
+ * A series' theme music, asked apart from the series' page: a server without `Show.theme`
+ * refuses this query alone, and the page plays nothing.
+ */
+export const SHOW_THEME = gql`
+  query ShowTheme($id: ID!) {
+    node(id: $id) {
+      id
+      ... on Show {
+        theme {
+          url
+        }
+      }
+    }
+  }
+`;
+
+/** Every language the server knows, as its `Language` enum lists them: a code and its English name. */
+export const LANGUAGES = gql`
+  query Languages {
+    __type(name: "Language") {
+      enumValues {
+        name
+        description
+      }
+    }
+  }
+`;
+
+/** The MCP client an OAuth request names, null when the request must be refused. */
+export const MCP_CLIENT = gql`
+  query McpClient($clientId: String!, $redirectUri: String!) {
+    mcpClient(clientId: $clientId, redirectUri: $redirectUri) {
+      name
+      redirectHost
     }
   }
 `;

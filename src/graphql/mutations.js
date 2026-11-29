@@ -1,6 +1,6 @@
 import { gql } from '@apollo/client';
 import { EDITABLE_EPISODE, EDITABLE_MOVIE, EDITABLE_SHOW } from './fragments.js';
-import { SERVER_SETTING_FIELDS } from './queries.js';
+import { LIBRARY_ANALYSIS_FIELDS, SERVER_SETTING_FIELDS } from './queries.js';
 
 export const MARK_WATCHED = gql`
   mutation MarkWatched($id: ID!) {
@@ -46,6 +46,15 @@ export const START_STREAM = gql`
         audioBitrate
         width
         height
+        markers {
+          nodes {
+            id
+            kind
+            startMs
+            endMs
+            final
+          }
+        }
       }
       session {
         id
@@ -303,7 +312,14 @@ const LIBRARY_SETTINGS_FIELDS = `
   id
   title
   kind
-  language
+  language {
+    tag
+    language
+    script
+    region
+    name
+    nativeName
+  }
   hidden
   scanning
   roots {
@@ -397,6 +413,57 @@ export const FORGET_JELLYFIN_DEVICE = gql`
   }
 `;
 
+export const CONNECT_MCP = gql`
+  mutation ConnectMcp($userId: ID!) {
+    connectExtension(userId: $userId, extension: MCP) {
+      userExtension {
+        extension
+        enabled
+      }
+    }
+  }
+`;
+
+export const DISABLE_MCP = gql`
+  mutation DisableMcp($userId: ID!) {
+    disableExtension(userId: $userId, extension: MCP)
+  }
+`;
+
+/** Revokes an MCP client the user approved: its tokens open nothing more. */
+export const REVOKE_MCP_CLIENT = gql`
+  mutation RevokeMcpClient($userId: ID!, $deviceId: String!) {
+    forgetExtensionDevice(userId: $userId, extension: MCP, deviceId: $deviceId)
+  }
+`;
+
+/** The page asking the user answers an MCP client's OAuth request: where to send the browser. */
+export const APPROVE_MCP_CLIENT = gql`
+  mutation ApproveMcpClient($input: AnswerMcpClientInput!) {
+    approveMcpClient(input: $input) {
+      redirectTo
+      userErrors {
+        field
+        message
+        code
+      }
+    }
+  }
+`;
+
+export const DECLINE_MCP_CLIENT = gql`
+  mutation DeclineMcpClient($input: AnswerMcpClientInput!) {
+    declineMcpClient(input: $input) {
+      redirectTo
+      userErrors {
+        field
+        message
+        code
+      }
+    }
+  }
+`;
+
 export const SET_PASSWORD = gql`
   mutation SetPassword($input: SetPasswordInput!) {
     setPassword(input: $input) {
@@ -431,6 +498,25 @@ export const UPDATE_SERVER_SETTINGS = gql`
     updateServerSettings(input: $input) {
       settings {
         ${SERVER_SETTING_FIELDS}
+      }
+      userErrors {
+        field
+        code
+        message
+      }
+    }
+  }
+`;
+
+/**
+ * The library comes back whole, settings and analysis: a task turned on or off changes how
+ * many of its files are complete.
+ */
+export const UPDATE_LIBRARY_SETTINGS = gql`
+  mutation UpdateLibrarySettings($input: UpdateLibrarySettingsInput!, $namespace: String) {
+    updateLibrarySettings(input: $input) {
+      library {
+        ${LIBRARY_ANALYSIS_FIELDS}
       }
       userErrors {
         field
