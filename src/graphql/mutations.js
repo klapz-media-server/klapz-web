@@ -526,3 +526,16 @@ export const UPDATE_LIBRARY_SETTINGS = gql`
     }
   }
 `;
+
+/** Work on the files of a library, a film, an episode, a season or a series, ahead of the queue. */
+export const RUN_MEDIA_TASKS = gql`
+  mutation RunMediaTasks($input: RunMediaTasksInput!) {
+    runMediaTasks(input: $input) {
+      queuedFileCount
+      userErrors {
+        field
+        code
+      }
+    }
+  }
+`;

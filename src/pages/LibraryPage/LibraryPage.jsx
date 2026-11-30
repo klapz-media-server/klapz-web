@@ -10,6 +10,7 @@ import JumpBar, { letterOffsets } from '../../components/JumpBar/JumpBar';
 import LibraryDeleteDialog from '../../components/LibraryDeleteDialog/LibraryDeleteDialog';
 import LibraryEditor from '../../components/LibraryEditor/LibraryEditor';
 import MediaRow from '../../components/MediaRow/MediaRow';
+import MediaTasksDialog from '../../components/MediaTasksDialog/MediaTasksDialog';
 import PosterGrid from '../../components/PosterGrid/PosterGrid';
 import ScanButton from '../../components/ScanButton/ScanButton';
 import Spinner from '../../components/Spinner/Spinner';
@@ -275,6 +276,7 @@ export default function LibraryPage() {
   const { owner } = useViewer();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const [tasks, setTasks] = useState(false);
   const refreshInfo = useCallback(() => refetch().catch(() => {}), [refetch]);
   const client = useApolloClient();
 
@@ -304,6 +306,14 @@ export default function LibraryPage() {
           {canEdit && (
             <div className={styles.manage}>
               <ScanButton libraryId={id} />
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="activity"
+                aria-label={t('Background tasks')}
+                title={t('Background tasks')}
+                onClick={() => setTasks(true)}
+              />
               <Button size="sm" variant="ghost" icon="edit" aria-label={t('Edit the library')} title={t('Edit the library')} onClick={() => setEditing(true)} />
               {owner && (
                 <Button
@@ -361,6 +371,7 @@ export default function LibraryPage() {
         // Its folders, their state and a scan the change started all show on the page.
         onSaved={() => client.refetchQueries({ include: 'active' }).catch(() => {})}
       />
+      {canEdit && <MediaTasksDialog target={tasks ? { id, title: library.title } : null} onClose={() => setTasks(false)} />}
       <LibraryDeleteDialog library={deleting} onClose={() => setDeleting(null)} onDeleted={() => navigate('/', { replace: true })} />
     </div>
   );

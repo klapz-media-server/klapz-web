@@ -10,7 +10,7 @@ import Icon from '../Icon/Icon';
 import ProgressBar from '../ProgressBar/ProgressBar';
 import styles from './EpisodeList.module.css';
 
-function EpisodeRow({ episode, onEdit }) {
+function EpisodeRow({ episode, onEdit, onTasks }) {
   const { t } = useTranslation();
   const watch = useWatchToggle(episode);
   const progress = progressRatio(episode.watchState, episode.durationMs);
@@ -52,6 +52,17 @@ function EpisodeRow({ episode, onEdit }) {
               <Icon name="edit" size={17} />
             </button>
           )}
+          {onTasks && (
+            <button
+              type="button"
+              className={styles.watched}
+              onClick={() => onTasks({ id: episode.id, title })}
+              title={t('Background tasks for {{title}}', { title })}
+              aria-label={t('Background tasks for {{title}}', { title })}
+            >
+              <Icon name="activity" size={17} />
+            </button>
+          )}
         </div>
         <p className={styles.meta}>
           {[formatDuration(episode.durationMs), remaining, formatDay(episode.releasedOn)].filter(Boolean).join(' · ')}
@@ -62,8 +73,11 @@ function EpisodeRow({ episode, onEdit }) {
   );
 }
 
-/** Episodes of a season, as large rows with thumbnails. `onEdit(episode)` offers editing each. */
-export default function EpisodeList({ episodes, onEdit }) {
+/**
+ * Episodes of a season, as large rows with thumbnails. `onEdit(episode)` offers editing each,
+ * `onTasks({ id, title })` the background work on its files.
+ */
+export default function EpisodeList({ episodes, onEdit, onTasks }) {
   const { t } = useTranslation();
   const location = useLocation();
 
@@ -87,7 +101,7 @@ export default function EpisodeList({ episodes, onEdit }) {
   return (
     <ol className={styles.list}>
       {episodes.map((episode) => (
-        <EpisodeRow key={episode.id} episode={episode} onEdit={onEdit} />
+        <EpisodeRow key={episode.id} episode={episode} onEdit={onEdit} onTasks={onTasks} />
       ))}
     </ol>
   );

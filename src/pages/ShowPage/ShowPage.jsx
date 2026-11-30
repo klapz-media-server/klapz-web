@@ -4,10 +4,12 @@ import { useQuery } from '@apollo/client/react';
 import { useTranslation } from 'react-i18next';
 import ActionButton from '../../components/ActionButton/ActionButton';
 import Backdrop from '../../components/Backdrop/Backdrop';
+import Button from '../../components/Button/Button';
 import DetailHero from '../../components/DetailHero/DetailHero';
 import EpisodeList from '../../components/EpisodeList/EpisodeList';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import ItemEditor from '../../components/ItemEditor/ItemEditor';
+import MediaTasksDialog from '../../components/MediaTasksDialog/MediaTasksDialog';
 import PersonCard from '../../components/PersonCard/PersonCard';
 import PlayButton from '../../components/PlayButton/PlayButton';
 import PosterCard from '../../components/PosterCard/PosterCard';
@@ -30,8 +32,8 @@ function pickDefaultSeason(seasons) {
   return pool.find((s) => s.stats.watchedEpisodeCount < s.stats.episodeCount) ?? pool[0];
 }
 
-function SeasonEpisodes({ season, onEdit }) {
-  useTranslation();
+function SeasonEpisodes({ season, onEdit, onTasks }) {
+  const { t } = useTranslation();
   const { data, loading, error, refetch } = useQuery(SEASON_EPISODES, { variables: { id: season.id } });
   const node = data?.node;
   return (
@@ -41,6 +43,18 @@ function SeasonEpisodes({ season, onEdit }) {
           {seasonLabel(season)}
         </h2>
         <span className={styles.sectionHint}>{episodeCount(season.stats.episodeCount)}</span>
+        {onTasks && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="activity"
+            className={styles.seasonTasks}
+            title={t('Background tasks for {{title}}', { title: seasonLabel(season) })}
+            onClick={() => onTasks({ id: season.id, title: seasonLabel(season) })}
+          >
+            {t('Tasks')}
+          </Button>
+        )}
       </header>
       {node?.summary && <p className={styles.seasonSummary}>{node.summary}</p>}
       {error ? (
@@ -48,7 +62,7 @@ function SeasonEpisodes({ season, onEdit }) {
       ) : loading && !data ? (
         <Spinner />
       ) : (
-        <EpisodeList episodes={node?.episodes?.nodes ?? []} onEdit={onEdit} />
+        <EpisodeList episodes={node?.episodes?.nodes ?? []} onEdit={onEdit} onTasks={onTasks} />
       )}
     </section>
   );
@@ -74,6 +88,8 @@ export default function ShowPage() {
   const canEdit = useCanEdit(show?.library?.id);
   // The series itself, or one of its episodes.
   const [editing, setEditing] = useState(null);
+  // The series, a season or an episode, and its title.
+  const [tasks, setTasks] = useState(null);
 
   if (loading && !data) return <Spinner fullPage />;
   if (error) return <ErrorMessage error={error} onRetry={() => refetch()} />;
@@ -124,6 +140,7 @@ export default function ShowPage() {
             />
             <ShareButton title={show.title} />
             {canEdit && <ActionButton icon="edit" label={t('Edit')} onClick={() => setEditing(show)} />}
+            {canEdit && <ActionButton icon="activity" label={t('Tasks')} onClick={() => setTasks(show)} />}
           </>
         }
         tagline={show.tagline}
@@ -131,6 +148,7 @@ export default function ShowPage() {
         credits={credits}
       />
       {canEdit && <ItemEditor item={editing} open={!!editing} onClose={() => setEditing(null)} />}
+      {canEdit && <MediaTasksDialog target={tasks} onClose={() => setTasks(null)} />}
 
       <div className={styles.sections}>
         {seasons.length > 1 && (
@@ -148,7 +166,12 @@ export default function ShowPage() {
           </Slider>
         )}
 
-        {selected && <SeasonEpisodes key={selected.id} season={selected} onEdit={canEdit ? setEditing : undefined} />}
+        {selected && <SeasonEpisodes
+            key={selected.id}
+            season={selected}
+            onEdit={canEdit ? setEditing : undefined}
+            onTasks={canEdit ? setTasks : undefined}
+          />}
 
         {cast.length > 0 && (
           <Slider title={t('Cast')}>

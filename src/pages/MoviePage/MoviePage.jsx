@@ -8,6 +8,7 @@ import DetailHero from '../../components/DetailHero/DetailHero';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import ItemEditor from '../../components/ItemEditor/ItemEditor';
 import MediaInfo from '../../components/MediaInfo/MediaInfo';
+import MediaTasksDialog from '../../components/MediaTasksDialog/MediaTasksDialog';
 import PersonCard from '../../components/PersonCard/PersonCard';
 import PlayButton from '../../components/PlayButton/PlayButton';
 import PosterCard from '../../components/PosterCard/PosterCard';
@@ -33,6 +34,7 @@ export default function MoviePage() {
   const watch = useWatchToggle(movie);
   const canEdit = useCanEdit(movie?.library?.id);
   const [editing, setEditing] = useState(false);
+  const [tasks, setTasks] = useState(false);
 
   if (loading && !data) return <Spinner fullPage />;
   if (error) return <ErrorMessage error={error} onRetry={() => refetch()} />;
@@ -81,6 +83,7 @@ export default function MoviePage() {
             />
             <ShareButton title={movie.title} />
             {canEdit && <ActionButton icon="edit" label={t('Edit')} onClick={() => setEditing(true)} />}
+            {canEdit && <ActionButton icon="activity" label={t('Tasks')} onClick={() => setTasks(true)} />}
           </>
         }
         tagline={movie.tagline}
@@ -88,6 +91,7 @@ export default function MoviePage() {
         credits={credits}
       />
       {canEdit && <ItemEditor item={movie} open={editing} onClose={() => setEditing(false)} />}
+      {canEdit && <MediaTasksDialog target={tasks ? movie : null} onClose={() => setTasks(false)} />}
 
       <div className={styles.sections}>
         {cast.length > 0 && (

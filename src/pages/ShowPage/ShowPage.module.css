@@ -33,6 +33,11 @@
   font-size: 14px;
 }
 
+.seasonTasks {
+  margin-left: auto;
+  align-self: center;
+}
+
 .seasonSummary {
   max-width: 820px;
   padding: 0 var(--gutter);
