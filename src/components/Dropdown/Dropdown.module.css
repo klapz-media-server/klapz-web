@@ -104,8 +104,13 @@
   }
 }
 
+/* A narrow screen keeps a toolbar button's icon alone; a button without one keeps its label,
+   which is all it says. */
 @media (max-width: 640px) {
-  .label {
+  .button[data-icon] .label {
     display: none;
+  }
+  .menu {
+    max-width: calc(100vw - 32px);
   }
 }

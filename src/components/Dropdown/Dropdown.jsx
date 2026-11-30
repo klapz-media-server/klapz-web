@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../Icon/Icon';
 import styles from './Dropdown.module.css';
 
@@ -9,7 +9,20 @@ import styles from './Dropdown.module.css';
 export default function Dropdown({ label, icon, active = false, align = 'start', children, buttonClassName }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  const menuRef = useRef(null);
   const menuId = useId();
+
+  // Anchored to one side of its button, the menu can run off a narrow screen: it is moved
+  // back inside, a margin from the edge.
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!open || !menu) return;
+    const margin = 8;
+    const { left, right } = menu.getBoundingClientRect();
+    const edge = document.documentElement.clientWidth - margin;
+    const shift = left < margin ? margin - left : right > edge ? edge - right : 0;
+    menu.style.translate = shift ? `${shift}px 0` : '';
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -33,6 +46,7 @@ export default function Dropdown({ label, icon, active = false, align = 'start',
         type="button"
         className={[styles.button, buttonClassName].filter(Boolean).join(' ')}
         data-active={active || open || undefined}
+        data-icon={icon ? '' : undefined}
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((o) => !o)}
@@ -42,7 +56,7 @@ export default function Dropdown({ label, icon, active = false, align = 'start',
         <Icon name="chevronDown" size={16} className={styles.chevron} />
       </button>
       {open && (
-        <div id={menuId} className={styles.menu} data-align={align} role="menu">
+        <div id={menuId} ref={menuRef} className={styles.menu} data-align={align} role="menu">
           {children(() => setOpen(false))}
         </div>
       )}
