@@ -1,15 +1,28 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { serverUrl } from '../../servers/serverStore';
 import { formatClock } from '../../utils/format';
 import styles from './SeekBar.module.css';
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 
 /**
- * Progress bar: played / buffered ranges, a time tooltip under the pointer,
- * drag to scrub (the video only seeks on release), arrow keys for ±5 s.
+ * The address of the thumbnail shown at `seconds`, from the file's `previewThumbnails`: the
+ * time is rounded to a picture's own, so that hovering asks each picture once and the
+ * browser's cache answers the rest.
  */
-export default function SeekBar({ currentTime, duration, buffered, onSeek, onScrubChange }) {
+export function thumbnailUrl(thumbnails, seconds) {
+  if (!thumbnails?.count || !thumbnails.intervalMs) return null;
+  const picture = Math.min(thumbnails.count - 1, Math.max(0, Math.round((seconds * 1000) / thumbnails.intervalMs)));
+  return serverUrl(`${thumbnails.url}/${picture * thumbnails.intervalMs}`);
+}
+
+/**
+ * Progress bar: played / buffered ranges, a time tooltip under the pointer, with the
+ * picture shown then when the file has `thumbnails`, drag to scrub (the video only seeks on
+ * release), arrow keys for ±5 s.
+ */
+export default function SeekBar({ currentTime, duration, buffered, onSeek, onScrubChange, thumbnails }) {
   const { t } = useTranslation();
   const trackRef = useRef(null);
   const [hover, setHover] = useState(null); // ratio under the pointer
@@ -55,6 +68,7 @@ export default function SeekBar({ currentTime, duration, buffered, onSeek, onScr
   const played = scrub ?? (duration ? currentTime / duration : 0);
   const bufferedRatio = duration ? clamp(buffered / duration) : 0;
   const tipRatio = scrub ?? hover;
+  const preview = tipRatio !== null && duration > 0 ? thumbnailUrl(thumbnails, tipRatio * duration) : null;
 
   return (
     <div
@@ -90,7 +104,12 @@ export default function SeekBar({ currentTime, duration, buffered, onSeek, onScr
       </div>
       <div className={styles.thumb} style={{ left: `${played * 100}%` }} />
       {tipRatio !== null && duration > 0 && (
-        <div className={styles.tooltip} style={{ left: `clamp(28px, ${tipRatio * 100}%, calc(100% - 28px))` }}>
+        <div
+          className={styles.tooltip}
+          data-preview={preview ? true : undefined}
+          style={{ left: `clamp(${preview ? 88 : 28}px, ${tipRatio * 100}%, calc(100% - ${preview ? 88 : 28}px))` }}
+        >
+          {preview && <img className={styles.preview} src={preview} alt="" />}
           {formatClock(tipRatio * duration)}
         </div>
       )}

@@ -76,6 +76,7 @@ export default function VideoPlayer({
   positionRef,
   durationHintMs,
   markers,
+  previewThumbnails,
 }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
@@ -315,6 +316,7 @@ export default function VideoPlayer({
             buffered={media.buffered}
             onSeek={media.seek}
             onScrubChange={setScrubbing}
+            thumbnails={previewThumbnails}
           />
           <button
             type="button"

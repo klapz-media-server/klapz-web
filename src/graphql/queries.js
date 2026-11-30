@@ -404,6 +404,11 @@ export const PLAYER_ITEM = gql`
     files {
       id
       sizeBytes
+      previewThumbnails {
+        url
+        intervalMs
+        count
+      }
       streams {
         id
         kind
