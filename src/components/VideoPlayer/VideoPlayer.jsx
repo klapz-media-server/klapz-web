@@ -267,10 +267,11 @@ export default function VideoPlayer({
     const shown = Math.min(img.clientWidth, img.clientHeight * (img.naturalWidth / img.naturalHeight));
     img.toggleAttribute('data-upscaled', shown > img.naturalWidth * 2);
   };
-  // A drag that ends in a seek keeps its picture up until the video gets there.
+  // A drag that ends in a seek keeps its picture up until the video gets there. Seeking from
+  // the bar plays a paused video from there.
   const seekFromBar = (seconds) => {
     if (scrubbing) setHeldPicture(scrubPicture);
-    media.seek(seconds);
+    media.seek(seconds, { play: true });
   };
   const subtitlesOn = options.text.some((o) => o.selected && o.key !== 'off');
 

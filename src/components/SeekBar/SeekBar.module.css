@@ -96,9 +96,10 @@
 
 .preview {
   display: block;
-  width: 160px;
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
+  /* The picture's own ratio, within 160 px either way: no bars around it. */
+  width: auto;
+  height: auto;
+  max-width: 160px;
+  max-height: 160px;
   border-radius: calc(var(--radius-sm) - 2px);
-  background: #000;
 }

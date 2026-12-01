@@ -88,4 +88,12 @@ describe('useMediaState', () => {
     expect(video.currentTime).toBe(30);
     expect(video.plays).toBe(0);
   });
+
+  it('plays a paused video from where a seek asking to play sends it', async () => {
+    const video = fakeVideo();
+    const media = mount(video);
+    await act(async () => media.seek(30, { play: true }));
+    expect(video.currentTime).toBe(30);
+    expect(video.plays).toBe(1);
+  });
 });
