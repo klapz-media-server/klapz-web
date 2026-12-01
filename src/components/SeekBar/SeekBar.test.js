@@ -9,8 +9,10 @@ describe('thumbnailUrl', () => {
     expect(thumbnailUrl(THUMBNAILS, 0.9)).toBe(`${THUMBNAILS.url}/0`);
   });
 
-  it('keeps to the pictures there are', () => {
-    expect(thumbnailUrl(THUMBNAILS, 10_000)).toBe(`${THUMBNAILS.url}/144000`);
+  it('asks past the last picture, as key frames are fewer than steps', () => {
+    // 55 key frame pictures over 150 s: the last is at 144.72 s, not at 108 s.
+    const keyFrames = { ...THUMBNAILS, count: 55 };
+    expect(thumbnailUrl(keyFrames, 143.5)).toBe(`${THUMBNAILS.url}/144000`);
     expect(thumbnailUrl(THUMBNAILS, -5)).toBe(`${THUMBNAILS.url}/0`);
   });
 

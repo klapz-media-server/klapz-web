@@ -7,20 +7,23 @@ import styles from './SeekBar.module.css';
 const clamp = (v) => Math.max(0, Math.min(1, v));
 
 /**
- * The address of the thumbnail shown at `seconds`, from the file's `previewThumbnails`: the
- * time is rounded to a picture's own, so that hovering asks each picture once and the
- * browser's cache answers the rest.
+ * The address of the thumbnail shown nearest `seconds`, from the file's `previewThumbnails`.
+ * The time is rounded to `intervalMs`, finer than which no other picture is found, so that
+ * hovering asks each step once and the browser's cache answers the rest. Pictures drawn from
+ * key frames sit at their own times, not on those steps: the server answers the nearest, and
+ * the last one past the end.
  */
 export function thumbnailUrl(thumbnails, seconds) {
   if (!thumbnails?.count || !thumbnails.intervalMs) return null;
-  const picture = Math.min(thumbnails.count - 1, Math.max(0, Math.round((seconds * 1000) / thumbnails.intervalMs)));
-  return serverUrl(`${thumbnails.url}/${picture * thumbnails.intervalMs}`);
+  const step = Math.max(0, Math.round((seconds * 1000) / thumbnails.intervalMs));
+  return serverUrl(`${thumbnails.url}/${step * thumbnails.intervalMs}`);
 }
 
 /**
  * Progress bar: played / buffered ranges, a time tooltip under the pointer, with the
  * picture shown then when the file has `thumbnails`, drag to scrub (the video only seeks on
- * release), arrow keys for ±5 s.
+ * release), arrow keys for ±5 s. `onScrubChange` follows a drag: the ratio under the
+ * pointer, then null once it ends.
  */
 export default function SeekBar({ currentTime, duration, buffered, onSeek, onScrubChange, thumbnails }) {
   const { t } = useTranslation();
@@ -38,18 +41,21 @@ export default function SeekBar({ currentTime, duration, buffered, onSeek, onScr
     e.currentTarget.setPointerCapture(e.pointerId);
     const r = ratioAt(e.clientX);
     setScrub(r);
-    onScrubChange?.(true);
+    onScrubChange?.(r);
   };
   const onPointerMove = (e) => {
     const r = ratioAt(e.clientX);
     setHover(r);
-    if (scrub !== null) setScrub(r);
+    if (scrub !== null) {
+      setScrub(r);
+      onScrubChange?.(r);
+    }
   };
   const onPointerUp = (e) => {
     if (scrub === null) return;
     const r = ratioAt(e.clientX);
     setScrub(null);
-    onScrubChange?.(false);
+    onScrubChange?.(null);
     onSeek(r * duration);
   };
   const onKeyDown = (e) => {
@@ -90,7 +96,7 @@ export default function SeekBar({ currentTime, duration, buffered, onSeek, onScr
       onPointerUp={onPointerUp}
       onPointerCancel={() => {
         setScrub(null);
-        onScrubChange?.(false);
+        onScrubChange?.(null);
       }}
       onPointerLeave={() => setHover(null)}
       onKeyDown={onKeyDown}
