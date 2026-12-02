@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import { invalidText, recommendedLabel, settingText } from './settingText';
+import { decimalValue, invalidText, recommendedLabel, settingText } from './settingText';
 
 const t = i18n.t.bind(i18n);
+
+const peak = { kind: 'DECIMAL', optional: false, decimalMinimum: 0, decimalMaximum: 100, value: '0' };
+const parameter = { kind: 'DECIMAL', optional: true, decimalMinimum: 0, decimalMaximum: 100, value: '' };
 
 describe('settingText', () => {
   it('names each tone-mapping setting without hardcoding recommended values', () => {
@@ -47,5 +50,24 @@ describe('recommendedLabel', () => {
     expect(recommendedLabel(t, { key: 'transcoder.tone_mapping.parameter', kind: 'DECIMAL', defaultValue: '' })).toBe(
       'Automatic',
     );
+  });
+});
+
+describe('decimalValue', () => {
+  it('reads a number within bounds in canonical form', () => {
+    expect(decimalValue(peak, ' 0.50 ')).toBe('0.5');
+    expect(decimalValue(peak, '00.3')).toBe('0.3');
+    expect(decimalValue(peak, '1.0')).toBe('1');
+    expect(decimalValue(peak, '0')).toBe('0');
+    expect(decimalValue(peak, '100')).toBe('100');
+  });
+
+  it('takes empty for none only when the setting is optional', () => {
+    expect(decimalValue(parameter, '  ')).toBe('');
+    expect(decimalValue(peak, '')).toBeUndefined();
+  });
+
+  it('refuses what is not a finite number within bounds', () => {
+    for (const text of ['101', '-1', 'abc', '1e1', '.']) expect(decimalValue(peak, text)).toBeUndefined();
   });
 });

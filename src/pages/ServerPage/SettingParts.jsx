@@ -8,8 +8,7 @@ import SettingsSection from '../../components/SettingsSection/SettingsSection';
 import TextField from '../../components/TextField/TextField';
 import { UPDATE_SERVER_SETTINGS } from '../../graphql/mutations';
 import { formatDate } from '../../utils/format';
-import { decimalCommitValue } from './serverSettings';
-import { integerValue, invalidText, recommendedLabel, settingText } from './settingText';
+import { decimalValue, integerValue, invalidText, recommendedLabel, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
 /**
@@ -19,11 +18,9 @@ import styles from './ServerPage.module.css';
 export function SettingControl({ setting, label, disabled, error, onChange }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(setting.value);
-  const [localError, setLocalError] = useState(null);
   const [custom, setCustom] = useState(setting.value !== '');
   useEffect(() => {
     setDraft(setting.value);
-    setLocalError(null);
     setCustom(setting.value !== '');
   }, [setting.value]);
 
@@ -88,19 +85,11 @@ export function SettingControl({ setting, label, disabled, error, onChange }) {
     );
   }
   if (setting.kind === 'DECIMAL') {
+    // Same as INTEGER: text with a decimal keyboard, checked by `useSaveSetting`. With Custom
+    // chosen, an empty field is a value still to type, not Automatic — nothing is sent.
     const commit = () => {
-      // With Custom chosen, an empty field is a value still to type, not Automatic.
       if (setting.optional && draft.trim() === '') return;
-      const next = decimalCommitValue(setting, draft);
-      if (next === null) {
-        if (draft.trim() !== setting.value) {
-          setLocalError(invalidText(t, setting));
-          setDraft(setting.value);
-        }
-        return;
-      }
-      setLocalError(null);
-      onChange(next);
+      onChange(draft);
     };
     const hint =
       setting.decimalMinimum != null && setting.decimalMaximum != null
@@ -110,20 +99,13 @@ export function SettingControl({ setting, label, disabled, error, onChange }) {
       <TextField
         aria-label={label}
         className={styles.settingDecimal}
-        type="number"
         inputMode="decimal"
-        step="any"
-        min={setting.decimalMinimum ?? undefined}
-        max={setting.decimalMaximum ?? undefined}
         value={draft}
         disabled={disabled}
         hint={hint}
-        error={localError || error}
+        error={error}
         autoFocus={setting.optional && setting.value === ''}
-        onChange={(e) => {
-          setLocalError(null);
-          setDraft(e.target.value);
-        }}
+        onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
@@ -140,7 +122,6 @@ export function SettingControl({ setting, label, disabled, error, onChange }) {
           ]}
           value={custom ? 'custom' : 'auto'}
           onChange={(mode) => {
-            setLocalError(null);
             if (mode === 'custom') {
               setCustom(true);
             } else if (setting.value === '') {
@@ -197,6 +178,10 @@ export function useSaveSetting(setting) {
       value = integerValue(setting, value);
       if (value === undefined) return setFailure(invalidText(t, setting));
     }
+    if (setting.kind === 'DECIMAL' && value !== null) {
+      value = decimalValue(setting, value);
+      if (value === undefined) return setFailure(invalidText(t, setting));
+    }
     if (value === setting.value || (value === null && setting.isDefault)) return;
     try {
       const { data } = await update({ variables: { input: { settings: [{ key: setting.key, value }] } } });
@@ -213,6 +198,7 @@ export function useSaveSetting(setting) {
 /** Under a setting: its key, whether an owner moved it off its default, and going back to it. */
 export function SettingFoot({ setting, disabled, onReset }) {
   const { t } = useTranslation();
+  const emptyLabel = setting.defaultValue === '' ? settingText(t, setting).emptyLabel : null;
   return (
     <div className={styles.settingFoot}>
       <code className={styles.settingKey}>{setting.key}</code>
@@ -228,7 +214,9 @@ export function SettingFoot({ setting, disabled, onReset }) {
           </span>
           {setting.value !== setting.defaultValue && (
             <Button size="sm" variant="ghost" icon="replay" disabled={disabled} onClick={onReset}>
-              {setting.defaultValue === '' ? t('Clear') : t('Back to {{value}}', { value: recommendedLabel(t, setting) })}
+              {setting.defaultValue === '' && !emptyLabel
+                ? t('Clear')
+                : t('Back to {{value}}', { value: recommendedLabel(t, setting) })}
             </Button>
           )}
         </>

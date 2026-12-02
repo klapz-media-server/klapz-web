@@ -43,7 +43,7 @@ export default function ServerSettingsSection({ namespace, intro }) {
                 size="sm"
                 variant="ghost"
                 icon="chevronDown"
-                aria-pressed={showAdvanced}
+                aria-expanded={showAdvanced}
                 onClick={() => setShowAdvanced((open) => !open)}
               >
                 {t('Advanced')}

@@ -127,6 +127,21 @@ export function integerValue(setting, text) {
 }
 
 /**
+ * What a DECIMAL setting's field holds, in canonical form: `''` for none when the setting
+ * takes it, `undefined` when it is not a finite number within the optional bounds.
+ */
+export function decimalValue(setting, text) {
+  const trimmed = text.trim();
+  if (trimmed === '') return setting.optional ? '' : undefined;
+  if (!/^-?(?:\d+|\d*\.\d+)$/.test(trimmed)) return undefined;
+  const number = Number(trimmed);
+  if (!Number.isFinite(number)) return undefined;
+  if (setting.decimalMinimum != null && number < setting.decimalMinimum) return undefined;
+  if (setting.decimalMaximum != null && number > setting.decimalMaximum) return undefined;
+  return String(number);
+}
+
+/**
  * The tasks the analysis runs on each file, in the order it runs them: the setting turning each
  * on (`null` for the quick analysis, always made) and the one setting how many run at once.
  */

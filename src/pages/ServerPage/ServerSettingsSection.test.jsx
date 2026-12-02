@@ -21,6 +21,7 @@ function setting(partial) {
     value: partial.value ?? partial.defaultValue ?? '',
     defaultValue: partial.defaultValue ?? '',
     isDefault: partial.isDefault ?? true,
+    perLibrary: partial.perLibrary ?? false,
     choices: partial.choices ?? null,
     minimum: partial.minimum ?? null,
     maximum: partial.maximum ?? null,
@@ -32,6 +33,10 @@ function setting(partial) {
     updatedBy: null,
     ...partial,
   };
+}
+
+function toneCache() {
+  return new InMemoryCache({ typePolicies: { ServerSetting: { keyFields: ['key'] } } });
 }
 
 const TONE_SETTINGS = [
@@ -82,9 +87,9 @@ function settingsMock(nodes = TONE_SETTINGS) {
   };
 }
 
-async function renderSection(mocks = [settingsMock()]) {
+async function renderSection(mocks = [settingsMock()], cache = toneCache()) {
   render(
-    <MockedProvider mocks={mocks} mockLinkDefaultOptions={{ delay: 0 }}>
+    <MockedProvider mocks={mocks} cache={cache} mockLinkDefaultOptions={{ delay: 0 }}>
       <ServerSettingsSection namespace="transcoder" />
     </MockedProvider>,
   );
@@ -97,9 +102,11 @@ describe('ServerSettingsSection tone mapping', () => {
     expect(screen.getByText('HDR tone mapping')).toBeTruthy();
     expect(screen.queryByText('Tone mapping algorithm')).toBeNull();
     expect(screen.queryByText('Tone mapping desaturation')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Advanced' })).toBeTruthy();
+    const advanced = screen.getByRole('button', { name: 'Advanced' });
+    expect(advanced.getAttribute('aria-expanded')).toBe('false');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.click(advanced);
+    expect(advanced.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Tone mapping algorithm')).toBeTruthy();
     expect(screen.getByText('Tone mapping desaturation')).toBeTruthy();
     expect(screen.getByText('Tone mapping parameter')).toBeTruthy();
@@ -131,10 +138,11 @@ describe('ServerSettingsSection tone mapping', () => {
     await renderSection([settingsMock(withValue), updateMock]);
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
 
-    const input = screen.getByRole('spinbutton', { name: 'Tone mapping parameter' });
+    const input = screen.getByRole('textbox', { name: 'Tone mapping parameter' });
     expect(input).toHaveProperty('value', '2');
     expect(screen.getByText('From 0 to 100')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Custom' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Back to Automatic' })).toBeTruthy();
 
     // Emptying the field is not Automatic: nothing is sent.
     fireEvent.change(input, { target: { value: '' } });
@@ -145,14 +153,75 @@ describe('ServerSettingsSection tone mapping', () => {
     await waitFor(() => expect(saved).toBe(true));
   });
 
+  it('saves a DECIMAL in canonical form', async () => {
+    const updated = setting({
+      key: 'transcoder.tone_mapping.desaturation',
+      kind: 'DECIMAL',
+      defaultValue: '0',
+      value: '0.5',
+      isDefault: false,
+      decimalMinimum: 0,
+      decimalMaximum: 10,
+      advanced: true,
+      updatedAt: '2026-12-02T10:00:00Z',
+    });
+    const updateMock = {
+      request: {
+        query: UPDATE_SERVER_SETTINGS,
+        variables: { input: { settings: [{ key: 'transcoder.tone_mapping.desaturation', value: '0.5' }] } },
+      },
+      result: {
+        data: {
+          updateServerSettings: {
+            __typename: 'UpdateServerSettingsPayload',
+            settings: [updated],
+            userErrors: [],
+          },
+        },
+      },
+    };
+
+    await renderSection([settingsMock(), updateMock]);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    const input = screen.getByRole('textbox', { name: 'Tone mapping desaturation' });
+    fireEvent.change(input, { target: { value: ' 0.50 ' } });
+    fireEvent.blur(input);
+    expect(await screen.findByRole('button', { name: 'Back to 0' })).toBeTruthy();
+    await waitFor(() => expect(input).toHaveProperty('value', '0.5'));
+  });
+
+  it('refuses an out-of-range DECIMAL without sending it', async () => {
+    let saved;
+    const updateMock = {
+      request: {
+        query: UPDATE_SERVER_SETTINGS,
+        variables: { input: { settings: [{ key: 'transcoder.tone_mapping.desaturation', value: '11' }] } },
+      },
+      result: () => {
+        saved = true;
+        return { data: { updateServerSettings: { settings: [], userErrors: [] } } };
+      },
+    };
+
+    await renderSection([settingsMock(), updateMock]);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    const input = screen.getByRole('textbox', { name: 'Tone mapping desaturation' });
+    fireEvent.change(input, { target: { value: '11' } });
+    fireEvent.blur(input);
+    await screen.findByText('Enter a number in the allowed range, or leave it empty if the setting allows it.');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input).toHaveProperty('value', '11');
+    expect(saved).toBeUndefined();
+  });
+
   it('shows no number field for an optional DECIMAL left on Automatic until Custom is chosen', async () => {
     await renderSection();
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     expect(screen.getByRole('radio', { name: 'Automatic' }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.queryByRole('spinbutton', { name: 'Tone mapping parameter' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Tone mapping parameter' })).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
-    expect(screen.getByRole('spinbutton', { name: 'Tone mapping parameter' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Tone mapping parameter' })).toBeTruthy();
   });
 
   it('shows Recommended from each setting defaultValue, not hardcoded in the copy', async () => {
