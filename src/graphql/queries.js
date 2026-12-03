@@ -895,6 +895,9 @@ export const SERVER_SETTING_FIELDS = `
   choices
   minimum
   maximum
+  decimalMinimum
+  decimalMaximum
+  advanced
   updatedAt
   updatedBy {
     id

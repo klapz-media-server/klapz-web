@@ -9,7 +9,7 @@ import SettingsSection from '../../components/SettingsSection/SettingsSection';
 import TextField from '../../components/TextField/TextField';
 import { UPDATE_SERVER_SETTINGS } from '../../graphql/mutations';
 import { formatDate } from '../../utils/format';
-import { integerValue, invalidText, settingText } from './settingText';
+import { decimalValue, integerValue, invalidText, recommendedLabel, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
 /**
@@ -20,7 +20,11 @@ import styles from './ServerPage.module.css';
 export function SettingControl({ setting, label, disabled: busy, error, onChange }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(setting.value);
-  useEffect(() => setDraft(setting.value), [setting.value]);
+  const [custom, setCustom] = useState(setting.value !== '');
+  useEffect(() => {
+    setDraft(setting.value);
+    setCustom(setting.value !== '');
+  }, [setting.value]);
   const disabled = busy || setting.readOnly;
 
   if (setting.readOnly && setting.kind === 'CHOICE') {
@@ -87,6 +91,58 @@ export function SettingControl({ setting, label, disabled: busy, error, onChange
       />
     );
   }
+  if (setting.kind === 'DECIMAL') {
+    // Same as INTEGER: text with a decimal keyboard, checked by `useSaveSetting`. With Custom
+    // chosen, an empty field is a value still to type, not Automatic — nothing is sent.
+    const commit = () => {
+      if (setting.optional && draft.trim() === '') return;
+      onChange(draft);
+    };
+    const hint =
+      setting.decimalMinimum != null && setting.decimalMaximum != null
+        ? t('From {{minimum}} to {{maximum}}', { minimum: setting.decimalMinimum, maximum: setting.decimalMaximum })
+        : undefined;
+    const field = (
+      <TextField
+        aria-label={label}
+        className={styles.settingDecimal}
+        inputMode="decimal"
+        value={draft}
+        disabled={disabled}
+        hint={hint}
+        error={error}
+        autoFocus={setting.optional && setting.value === ''}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+    );
+    if (!setting.optional) return field;
+    return (
+      <div className={styles.settingOptional}>
+        <SegmentedControl
+          label={label}
+          disabled={disabled}
+          options={[
+            { value: 'auto', label: recommendedLabel(t, { ...setting, defaultValue: '' }) },
+            { value: 'custom', label: t('Custom'), tone: 'accent' },
+          ]}
+          value={custom ? 'custom' : 'auto'}
+          onChange={(mode) => {
+            if (mode === 'custom') {
+              setCustom(true);
+            } else if (setting.value === '') {
+              setCustom(false);
+              setDraft('');
+            } else {
+              onChange('');
+            }
+          }}
+        />
+        {custom && field}
+      </div>
+    );
+  }
   return (
     <Dropdown label={setting.value} align="end" buttonClassName={styles.settingChoice}>
       {(close) =>
@@ -110,7 +166,7 @@ export function SettingControl({ setting, label, disabled: busy, error, onChange
 }
 
 /** Whether a setting's kind has a field to type in, under which a refusal shows. */
-export const typed = (setting) => setting.kind === 'INTEGER' || setting.kind === 'ADDRESS';
+export const typed = (setting) => setting.kind === 'INTEGER' || setting.kind === 'ADDRESS' || setting.kind === 'DECIMAL';
 
 /**
  * Saving one server setting: `save(value)`, `null` going back to its default. A refusal
@@ -127,6 +183,10 @@ export function useSaveSetting(setting) {
     if (setting.kind === 'INTEGER' && value !== null) {
       // Refused here rather than by the server, and sent as the server would store it.
       value = integerValue(setting, value);
+      if (value === undefined) return setFailure(invalidText(t, setting));
+    }
+    if (setting.kind === 'DECIMAL' && value !== null) {
+      value = decimalValue(setting, value);
       if (value === undefined) return setFailure(invalidText(t, setting));
     }
     if (setting.readOnly || value === setting.value || (value === null && setting.isDefault)) return;
@@ -176,9 +236,11 @@ function ReadOnlyNote({ setting }) {
  */
 export function SettingFoot({ setting, disabled, onReset }) {
   const { t } = useTranslation();
+  const emptyLabel = setting.defaultValue === '' ? settingText(t, setting).emptyLabel : null;
   return (
     <div className={styles.settingFoot}>
       <code className={styles.settingKey}>{setting.key}</code>
+      <span>{t('Recommended: {{value}}', { value: recommendedLabel(t, setting) })}</span>
       {setting.readOnly ? (
         <ReadOnlyNote setting={setting} />
       ) : setting.isDefault ? (
@@ -190,9 +252,13 @@ export function SettingFoot({ setting, disabled, onReset }) {
               ? t('Changed by {{username}} on {{date}}', { username: setting.updatedBy.username, date: formatDate(setting.updatedAt) })
               : t('Changed on {{date}}', { date: formatDate(setting.updatedAt) })}
           </span>
-          <Button size="sm" variant="ghost" icon="replay" disabled={disabled} onClick={onReset}>
-            {setting.defaultValue === '' ? t('Clear') : t('Back to {{value}}', { value: shownValue(t, setting, setting.defaultValue) })}
-          </Button>
+          {setting.value !== setting.defaultValue && (
+            <Button size="sm" variant="ghost" icon="replay" disabled={disabled} onClick={onReset}>
+              {setting.defaultValue === '' && !emptyLabel
+                ? t('Clear')
+                : t('Back to {{value}}', { value: recommendedLabel(t, setting) })}
+            </Button>
+          )}
         </>
       )}
     </div>
@@ -234,4 +300,3 @@ export function SettingRow({ setting }) {
     </SettingsSection>
   );
 }
-
