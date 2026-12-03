@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import { Navigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import BackgroundTasks from '../../components/BackgroundTasks/BackgroundTasks';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import NowPlaying from '../../components/NowPlaying/NowPlaying';
 import SidebarLayout from '../../components/SidebarLayout/SidebarLayout';
@@ -13,9 +14,19 @@ import ServerSettingsSection from './ServerSettingsSection';
 import UsersSection from './UsersSection';
 import styles from './ServerPage.module.css';
 
+/** What the server is doing: what is being played, then its work on files. */
+function ActivitySection() {
+  return (
+    <>
+      <NowPlaying />
+      <BackgroundTasks />
+    </>
+  );
+}
+
 // `data`: whether the section shows the users and libraries, which the page loads for all of them.
 const SECTIONS = [
-  { id: 'activity', icon: 'play', label: (t) => t('Activity'), Component: NowPlaying, data: false },
+  { id: 'activity', icon: 'play', label: (t) => t('Activity'), Component: ActivitySection, data: false },
   { id: 'libraries', icon: 'folder', label: (t) => t('Libraries'), Component: LibrariesSection, data: true },
   { id: 'users', icon: 'person', label: (t) => t('Users'), Component: UsersSection, data: true },
 ];
@@ -45,9 +56,9 @@ const SETTINGS = [
 ];
 
 /**
- * /servers/:section — server administration, for its owners: what is being played, the
- * libraries, the users with their roles and Plex access. /servers/settings/:sub — the server's
- * settings, one namespace per section.
+ * /servers/:section — server administration, for its owners: what is being played and what is
+ * done to files, the libraries, the users with their roles and Plex access.
+ * /servers/settings/:sub — the server's settings, one namespace per section.
  */
 export default function ServerPage() {
   const { t } = useTranslation();
