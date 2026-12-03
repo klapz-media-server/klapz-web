@@ -28,6 +28,7 @@ describe('playsHdr', () => {
         framerate: 23.976,
         transferFunction: 'pq',
         colorGamut: 'rec2020',
+        hdrMetadataType: 'smpteSt2086',
       },
     });
   });
@@ -35,7 +36,8 @@ describe('playsHdr', () => {
   it('names HLG as Media Capabilities does', async () => {
     const decodingInfo = screen();
     await playsHdr(fileWith({ color: { transfer: 'arib-std-b67' } }), version);
-    expect(decodingInfo.mock.calls[0][0].video.transferFunction).toBe('hlg');
+    expect(decodingInfo.mock.calls[0][0].video).toMatchObject({ transferFunction: 'hlg' });
+    expect(decodingInfo.mock.calls[0][0].video).not.toHaveProperty('hdrMetadataType');
   });
 
   it('is false on an SDR screen', async () => {
@@ -49,10 +51,11 @@ describe('playsHdr', () => {
     expect(await playsHdr(pq, version)).toBe(false);
   });
 
-  it('is false for SDR video, Dolby Vision profile 5 and a codec with no 10-bit probe', async () => {
+  it('is false for SDR video, Dolby Vision profiles 5 and 7 and a codec with no 10-bit probe', async () => {
     const decodingInfo = screen();
     expect(await playsHdr(fileWith({ color: { transfer: 'bt709' } }), version)).toBe(false);
     expect(await playsHdr(fileWith({ color: { transfer: 'smpte2084' }, dolbyVision: { profile: 5 } }), version)).toBe(false);
+    expect(await playsHdr(fileWith({ color: { transfer: 'smpte2084' }, dolbyVision: { profile: 7 } }), version)).toBe(false);
     expect(await playsHdr(pq, { ...version, videoCodec: 'h264' })).toBe(false);
     expect(decodingInfo).not.toHaveBeenCalled();
   });
@@ -62,17 +65,11 @@ describe('playsHdr', () => {
     expect(await playsHdr(fileWith({ color: { transfer: 'smpte2084' }, dolbyVision: { profile: 8 } }), version)).toBe(true);
   });
 
-  it('falls back on MediaSource without Media Capabilities', async () => {
+  it('is false when the browser cannot say', async () => {
     screen({ mediaCapabilities: false });
-    const isTypeSupported = vi.fn((type) => type === 'video/mp4; codecs="av01.0.13M.10"');
-    vi.stubGlobal('MediaSource', { isTypeSupported });
-    expect(await playsHdr(pq, { ...version, videoCodec: 'av1' })).toBe(true);
-    expect(await playsHdr(pq, { ...version, videoCodec: 'vp9' })).toBe(false);
-  });
-
-  it('falls back on MediaSource when the HDR members are refused', async () => {
-    screen().mockRejectedValue(new TypeError('unknown member'));
     vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
-    expect(await playsHdr(pq, { ...version, videoCodec: 'h265' })).toBe(true);
+    expect(await playsHdr(pq, version)).toBe(false);
+    screen().mockRejectedValue(new TypeError('unknown member'));
+    expect(await playsHdr(pq, { ...version, videoCodec: 'av1' })).toBe(false);
   });
 });

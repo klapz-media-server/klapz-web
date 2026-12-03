@@ -401,6 +401,7 @@ export const PLAYER_ITEM = gql`
     width
     height
     bitrate
+    frameRate
     durationMs
     files {
       id
@@ -427,6 +428,14 @@ export const PLAYER_ITEM = gql`
         isDefault
         isForced
         isExternal
+        video {
+          color {
+            transfer
+          }
+          dolbyVision {
+            profile
+          }
+        }
       }
     }
   }

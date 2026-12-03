@@ -77,33 +77,35 @@ const HDR_VIDEO_CODECS = {
 /**
  * Whether this browser shows `file`'s HDR video as it is (`startStream`'s `hdr`): on an HDR
  * screen, decoding its codec at 10 bits with its transfer. False for SDR video, for which it
- * means nothing, and for Dolby Vision profile 5, which has no HDR10 base layer for a browser to
- * show. Read at each stream, so a window moved to another screen counts from the next one.
+ * means nothing, for Dolby Vision profiles 5 (no HDR10 base layer for a browser to show) and 7
+ * (an enhancement layer a browser does not play), and when the browser cannot say: HDR video is
+ * then tone-mapped, as for an SDR screen. Read at each stream, so a window moved to another
+ * screen counts from the next one.
  */
 export async function playsHdr(file, version) {
   const video = file.streams?.find((s) => s.kind === 'VIDEO')?.video;
   const transferFunction = HDR_TRANSFERS[video?.color?.transfer];
   const id = HDR_VIDEO_CODECS[version.videoCodec?.toLowerCase()];
-  if (!transferFunction || !id || video.dolbyVision?.profile === 5) return false;
+  if (!transferFunction || !id || [5, 7].includes(video.dolbyVision?.profile)) return false;
   if (!window.matchMedia?.('(dynamic-range: high)').matches) return false;
-  const contentType = `video/mp4; codecs="${id}"`;
-  if (!navigator.mediaCapabilities) return mseSupports(contentType);
   try {
     const { supported } = await navigator.mediaCapabilities.decodingInfo({
       type: 'media-source',
       video: {
-        contentType,
+        contentType: `video/mp4; codecs="${id}"`,
         width: version.width || 1920,
         height: version.height || 1080,
         bitrate: version.bitrate || 20_000_000,
         framerate: version.frameRate || 24,
         transferFunction,
         colorGamut: 'rec2020',
+        // HDR10's static metadata; HLG has none.
+        ...(transferFunction === 'pq' && { hdrMetadataType: 'smpteSt2086' }),
       },
     });
-    return supported;
+    return !!supported;
   } catch {
-    // A browser that refuses the HDR members: the codec alone.
-    return mseSupports(contentType);
+    // No Media Capabilities, or none of its HDR members: MediaSource cannot tell HDR apart.
+    return false;
   }
 }
