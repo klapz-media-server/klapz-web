@@ -404,6 +404,11 @@ export const PLAYER_ITEM = gql`
     files {
       id
       sizeBytes
+      previewThumbnails {
+        url
+        intervalMs
+        count
+      }
       streams {
         id
         kind
@@ -884,6 +889,8 @@ export const SERVER_SETTING_FIELDS = `
   value
   defaultValue
   isDefault
+  readOnly
+  environmentVariable
   optional
   choices
   minimum

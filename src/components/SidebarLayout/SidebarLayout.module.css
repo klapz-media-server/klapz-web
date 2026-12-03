@@ -110,27 +110,47 @@ button.navLink {
     grid-template-columns: 1fr;
     gap: 16px;
   }
+  /* The entries wrap rather than scroll sideways, where an unfolded group would open out of
+     sight; a group's sections take a line of their own under them. */
   .nav {
     position: static;
     flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .navLink {
     flex-shrink: 0;
+    height: 38px;
+    padding: 0 12px;
+    gap: 8px;
+    font-size: 14px;
+    background: rgba(247, 187, 89, 0.04);
   }
-  .group,
-  .children {
-    display: flex;
-    flex-shrink: 0;
+  .group {
+    display: contents;
   }
   .children {
+    order: 1;
+    flex-basis: 100%;
     flex-direction: row;
-    margin: 0;
-    padding-left: 4px;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 10px 0 0;
+    border-left: none;
+    border-top: 1px solid rgba(247, 187, 89, 0.12);
+  }
+  .navLink[data-nested] {
+    height: 34px;
   }
   button.navLink {
     width: auto;
+  }
+  .chevron {
+    margin-left: 0;
+  }
+  .badge {
+    margin-left: 0;
   }
 }
 

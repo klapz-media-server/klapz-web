@@ -4,8 +4,11 @@ import { SettingControl, SettingFailure, SettingFoot, SettingRow, useSaveSetting
 import { ANALYSIS_TASKS, quickAnalysisText, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
-/** How many of one task run at once over the whole server, within the setting's bounds. */
-function ConcurrencyLine({ setting }) {
+/**
+ * A setting of one task, under it: how it is done, or how many run at once over the whole
+ * server, under `heading` in place of the setting's own title.
+ */
+function TaskLine({ setting, heading }) {
   const { t } = useTranslation();
   const { save, saving, failure } = useSaveSetting(setting);
   const text = settingText(t, setting);
@@ -13,7 +16,7 @@ function ConcurrencyLine({ setting }) {
     <div className={styles.analysisLine}>
       <div className={styles.analysisLineHead}>
         <div>
-          <span className={styles.analysisLineTitle}>{t('Tasks at once')}</span>
+          <span className={styles.analysisLineTitle}>{heading ?? text.title}</span>
           <p className={styles.analysisLineDescription}>{text.description}</p>
         </div>
         <SettingControl setting={setting} label={text.title} disabled={saving} error={failure} onChange={save} />
@@ -24,7 +27,7 @@ function ConcurrencyLine({ setting }) {
 }
 
 /** A task an owner may turn off: a setting each library follows unless it holds its own. */
-function ToggledTask({ toggle, concurrency }) {
+function ToggledTask({ toggle, options, concurrency }) {
   const { t } = useTranslation();
   const { save, saving, failure } = useSaveSetting(toggle);
   const text = settingText(t, toggle);
@@ -39,7 +42,10 @@ function ToggledTask({ toggle, concurrency }) {
       {toggle.perLibrary && (
         <p className={styles.analysisNote}>{t('Each library follows this value unless it holds its own, in its analysis settings.')}</p>
       )}
-      {concurrency && <ConcurrencyLine setting={concurrency} />}
+      {options.map((option) => (
+        <TaskLine key={option.key} setting={option} />
+      ))}
+      {concurrency && <TaskLine setting={concurrency} heading={t('Tasks at once')} />}
     </SettingsSection>
   );
 }
@@ -50,7 +56,7 @@ function QuickTask({ concurrency }) {
   const text = quickAnalysisText(t);
   return (
     <SettingsSection title={text.title} description={text.description} aside={<span className={styles.alwaysOn}>{t('Always on')}</span>}>
-      {concurrency && <ConcurrencyLine setting={concurrency} />}
+      {concurrency && <TaskLine setting={concurrency} heading={t('Tasks at once')} />}
     </SettingsSection>
   );
 }
@@ -66,17 +72,19 @@ export default function AnalysisSettings({ settings }) {
   const tasks = ANALYSIS_TASKS.flatMap((task) => {
     const toggle = task.toggle ? byKey.get(task.toggle) : null;
     const concurrency = byKey.get(task.concurrency) ?? null;
+    const options = (task.options ?? []).map((key) => byKey.get(key)).filter(Boolean);
     // A task the server does not offer to turn off, other than the quick analysis, is not one it runs.
     if (task.toggle && !toggle) return [];
     if (toggle) grouped.add(toggle.key);
     if (concurrency) grouped.add(concurrency.key);
-    return [{ task, toggle, concurrency }];
+    options.forEach((option) => grouped.add(option.key));
+    return [{ task, toggle, options, concurrency }];
   });
   return (
     <div className={styles.list}>
-      {tasks.map(({ task, toggle, concurrency }) => (
+      {tasks.map(({ task, toggle, options, concurrency }) => (
         toggle ? (
-          <ToggledTask key={task.id} toggle={toggle} concurrency={concurrency} />
+          <ToggledTask key={task.id} toggle={toggle} options={options} concurrency={concurrency} />
         ) : (
           <QuickTask key={task.id} concurrency={concurrency} />
         )

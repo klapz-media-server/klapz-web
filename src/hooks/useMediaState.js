@@ -21,6 +21,16 @@ function bufferedEnd(video) {
 }
 
 /**
+ * How far the video can be sent: its duration, or the end of what it says is seekable when the
+ * duration is not a number yet — or no longer, as a stream's can be once it has played out.
+ */
+function seekableEnd(video) {
+  if (Number.isFinite(video.duration)) return video.duration;
+  const { seekable } = video;
+  return seekable?.length ? seekable.end(seekable.length - 1) : NaN;
+}
+
+/**
  * Mirrors an HTMLVideoElement's playback state into React and exposes the
  * usual commands. Volume is remembered across sessions.
  */
@@ -52,7 +62,8 @@ export function useMediaState(videoRef) {
       waiting: () => sync({ waiting: true }),
       playing: () => sync({ waiting: false, paused: false }),
       canplay: () => sync({ waiting: false }),
-      seeked: () => sync({ currentTime: video.currentTime }),
+      // A seek back from the end leaves it: `ended` follows the video, not only `play`.
+      seeked: () => sync({ currentTime: video.currentTime, ended: video.ended }),
       timeupdate: () => sync({ currentTime: video.currentTime, buffered: bufferedEnd(video) }),
       progress: () => sync({ buffered: bufferedEnd(video) }),
       durationchange: () => sync({ duration: Number.isFinite(video.duration) ? video.duration : 0 }),
@@ -80,11 +91,16 @@ export function useMediaState(videoRef) {
   }, [videoRef]);
 
   const seek = useCallback(
-    (time) => {
+    (time, { play = false } = {}) => {
       const v = videoRef.current;
-      if (!v || !Number.isFinite(v.duration)) return;
-      v.currentTime = Math.max(0, Math.min(v.duration - 0.1, time));
-      setState((s) => ({ ...s, currentTime: v.currentTime }));
+      const end = v && seekableEnd(v);
+      if (!Number.isFinite(end)) return;
+      // A browser keeps a video that reached its end paused wherever it is sent; going back
+      // into it is asking to watch again. `play` resumes a paused one too.
+      const resume = play ? v.paused || v.ended : v.ended;
+      v.currentTime = Math.max(0, Math.min(end - 0.1, time));
+      setState((s) => ({ ...s, currentTime: v.currentTime, ended: false }));
+      if (resume) v.play().catch(() => {});
     },
     [videoRef],
   );

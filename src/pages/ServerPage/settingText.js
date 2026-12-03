@@ -81,7 +81,14 @@ export function settingText(t, setting) {
       return {
         title: t('Seeking thumbnails'),
         description: t(
-          'Makes the pictures shown above the seek bar, one every two seconds of each video (BIF). A copy of a file already done is not done again. It decodes every key frame of the video.',
+          'Makes the pictures shown above the seek bar, one every two seconds of each video (BIF). A copy of a file already done is not done again. It decodes the whole video.',
+        ),
+      };
+    case 'analysis.preview_thumbnails_key_frames_only':
+      return {
+        title: t('Key frames only'),
+        description: t(
+          'Draws the thumbnails from key frames only: several times faster, but fewer pictures, each the key frame nearest the time, which can be seconds away where key frames are far apart. Applies to thumbnails made from then on.',
         ),
       };
     case 'analysis.concurrency.headers':
@@ -143,13 +150,19 @@ export function decimalValue(setting, text) {
 
 /**
  * The tasks the analysis runs on each file, in the order it runs them: the setting turning each
- * on (`null` for the quick analysis, always made) and the one setting how many run at once.
+ * on (`null` for the quick analysis, always made), those shaping how it is done, and the one
+ * setting how many run at once.
  */
 export const ANALYSIS_TASKS = [
   { id: 'headers', toggle: null, concurrency: 'analysis.concurrency.headers' },
   { id: 'deep', toggle: 'analysis.deep', concurrency: 'analysis.concurrency.deep' },
   { id: 'subtitles', toggle: 'analysis.subtitles', concurrency: 'analysis.concurrency.subtitles' },
-  { id: 'preview_thumbnails', toggle: 'analysis.preview_thumbnails', concurrency: 'analysis.concurrency.preview_thumbnails' },
+  {
+    id: 'preview_thumbnails',
+    toggle: 'analysis.preview_thumbnails',
+    options: ['analysis.preview_thumbnails_key_frames_only'],
+    concurrency: 'analysis.concurrency.preview_thumbnails',
+  },
 ];
 
 /** The quick analysis has no setting of its own to describe it: it is always made. */

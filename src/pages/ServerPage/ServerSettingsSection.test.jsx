@@ -29,6 +29,8 @@ function setting(partial) {
     decimalMaximum: partial.decimalMaximum ?? null,
     optional: partial.optional ?? false,
     advanced: partial.advanced ?? false,
+    readOnly: partial.readOnly ?? false,
+    environmentVariable: partial.environmentVariable ?? null,
     updatedAt: null,
     updatedBy: null,
     ...partial,
@@ -264,6 +266,8 @@ const crf = {
   value: '',
   defaultValue: '',
   isDefault: true,
+  readOnly: false,
+  environmentVariable: 'TRANSCODER_H264_CRF',
   optional: true,
   choices: [],
   minimum: '0',
@@ -275,11 +279,14 @@ const crf = {
   updatedBy: null,
 };
 
-const listed = {
-  request: { query: SERVER_SETTINGS, variables: { namespace: 'transcoder' } },
-  result: { data: { server: { __typename: 'Server', id: 'server', settings: { __typename: 'ServerSettingConnection', nodes: [crf] } } } },
-  maxUsageCount: Number.POSITIVE_INFINITY,
-};
+function listing(...nodes) {
+  return {
+    request: { query: SERVER_SETTINGS, variables: { namespace: 'transcoder' } },
+    result: { data: { server: { __typename: 'Server', id: 'server', settings: { __typename: 'ServerSettingConnection', nodes } } } },
+  };
+}
+
+const listed = listing(crf);
 
 function saved(value) {
   return {
@@ -296,10 +303,10 @@ function saved(value) {
   };
 }
 
-async function crfField(mocks) {
+async function crfField(mocks, listedFirst = listed) {
   render(
     // A setting is named by its key, as in the app's cache, so a change's answer replaces it.
-    <MockedProvider mocks={[listed, ...mocks]} cache={new InMemoryCache({ typePolicies: { ServerSetting: { keyFields: ['key'] } } })}>
+    <MockedProvider mocks={[listedFirst, ...mocks]} cache={new InMemoryCache({ typePolicies: { ServerSetting: { keyFields: ['key'] } } })}>
       <ServerSettingsSection namespace="transcoder" />
     </MockedProvider>,
   );
@@ -366,5 +373,14 @@ describe('ServerSettingsSection optional integer', () => {
     fireEvent.blur(field);
     await waitFor(() => expect(field.getAttribute('aria-invalid')).toBeNull());
     expect(screen.getByText('From 0 to 51')).toBeTruthy();
+  });
+
+  it('shows a setting the server was started with as read-only', async () => {
+    const configured = { ...crf, value: '20', isDefault: false, readOnly: true };
+    const field = await crfField([], listing(configured));
+    expect(field.value).toBe('20');
+    expect(field.disabled).toBe(true);
+    expect(screen.getByText(/Set by the server in TRANSCODER_H264_CRF/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull();
   });
 });

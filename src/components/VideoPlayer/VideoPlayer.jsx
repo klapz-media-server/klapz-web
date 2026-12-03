@@ -14,7 +14,7 @@ import Icon from '../Icon/Icon';
 import PlayerFeedback from '../PlayerFeedback/PlayerFeedback';
 import PlayerIconButton from '../PlayerIconButton/PlayerIconButton';
 import PlayerSettings from '../PlayerSettings/PlayerSettings';
-import SeekBar from '../SeekBar/SeekBar';
+import SeekBar, { thumbnailUrl } from '../SeekBar/SeekBar';
 import VolumeControl from '../VolumeControl/VolumeControl';
 import styles from './VideoPlayer.module.css';
 
@@ -76,6 +76,7 @@ export default function VideoPlayer({
   positionRef,
   durationHintMs,
   markers,
+  previewThumbnails,
 }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
@@ -88,15 +89,32 @@ export default function VideoPlayer({
   const decision = withManifestDelivery(startDecision, shakaState.activeDelivery);
   const [fullscreen, toggleFullscreen] = useFullscreen(rootRef);
   const [settingsTab, setSettingsTab] = useState(null);
-  const [scrubbing, setScrubbing] = useState(false);
+  const [scrubAt, setScrubAt] = useState(null); // ratio while the seek bar is dragged
+  // The picture a drag ended on, kept over the video until the seek it asked for lands.
+  const [heldPicture, setHeldPicture] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [showRemaining, setShowRemaining] = useState(true);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [live, setLive] = useState(null);
   const feedbackId = useRef(0);
 
+  const scrubbing = scrubAt !== null;
   const keepAwake = media.paused || !!settingsTab || scrubbing || !media.started;
   const [idle] = useIdle(rootRef, { delay: 3000, enabled: !keepAwake });
+
+  // The video shows the old frame until a seek lands; the picture stays over it until then, or
+  // for two seconds at most should no seek follow.
+  useEffect(() => {
+    if (!heldPicture) return undefined;
+    const video = videoRef.current;
+    const release = () => setHeldPicture(null);
+    video?.addEventListener('seeked', release);
+    const timer = setTimeout(release, 2000);
+    return () => {
+      video?.removeEventListener('seeked', release);
+      clearTimeout(timer);
+    };
+  }, [heldPicture, videoRef]);
 
   // Live stats, refreshed every second while the Info tab is open.
   const { getLiveInfo } = shakaState;
@@ -241,6 +259,20 @@ export default function VideoPlayer({
   const poster = artworkUrl(posterItem, 'background', 'background');
   const duration = media.duration || (durationHintMs ? durationHintMs / 1000 : 0);
   const remaining = Math.max(0, duration - media.currentTime);
+  const scrubPicture =
+    scrubbing && duration > 0 ? thumbnailUrl(previewThumbnails, scrubAt * duration) : heldPicture;
+  // A picture stretched past twice its size shows its blocks: it is blurred and dimmed then.
+  const markUpscaled = (e) => {
+    const img = e.currentTarget;
+    const shown = Math.min(img.clientWidth, img.clientHeight * (img.naturalWidth / img.naturalHeight));
+    img.toggleAttribute('data-upscaled', shown > img.naturalWidth * 2);
+  };
+  // A drag that ends in a seek keeps its picture up until the video gets there. Seeking from
+  // the bar plays a paused video from there.
+  const seekFromBar = (seconds) => {
+    if (scrubbing) setHeldPicture(scrubPicture);
+    media.seek(seconds, { play: true });
+  };
   const subtitlesOn = options.text.some((o) => o.selected && o.key !== 'off');
 
   return (
@@ -252,6 +284,11 @@ export default function VideoPlayer({
     >
       <video ref={videoRef} className={styles.video} playsInline crossOrigin="anonymous" />
       <div ref={captionsRef} className={styles.captions} aria-live="polite" />
+      {scrubPicture && (
+        <div className={styles.scrubPicture}>
+          <img src={scrubPicture} alt="" onLoad={markUpscaled} />
+        </div>
+      )}
 
       {!media.started && poster && <div className={styles.poster} style={{ backgroundImage: `url("${poster}")` }} />}
 
@@ -313,8 +350,9 @@ export default function VideoPlayer({
             currentTime={media.currentTime}
             duration={duration}
             buffered={media.buffered}
-            onSeek={media.seek}
-            onScrubChange={setScrubbing}
+            onSeek={seekFromBar}
+            onScrubChange={setScrubAt}
+            thumbnails={previewThumbnails}
           />
           <button
             type="button"
