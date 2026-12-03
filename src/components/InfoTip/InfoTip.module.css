@@ -1,0 +1,53 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--color-text-faint);
+  cursor: help;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.button:hover,
+.button:focus-visible {
+  color: var(--color-text-primary);
+  background: var(--color-control);
+  outline: none;
+}
+
+/* Above the icon, starting at it, so a tip near a card's left edge stays in the card. */
+.tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: -6px;
+  z-index: 30;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-text-primary);
+  color: rgba(0, 0, 0, 0.85);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(2px);
+  transition: opacity 0.12s, transform 0.12s, visibility 0.12s;
+}
+
+.root:hover .tip,
+.button:focus-visible + .tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
