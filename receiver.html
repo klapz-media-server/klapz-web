@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Klapz</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Google's Cast receiver framework: loaded before the page's own script, which uses it. -->
+    <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  </head>
+  <body>
+    <video id="video" crossorigin="anonymous"></video>
+    <div id="backdrop" class="backdrop"></div>
+
+    <div id="splash" class="splash">
+      <svg id="logo" class="logo" role="img" aria-label="Klapz"></svg>
+      <p id="splash-text"></p>
+    </div>
+
+    <div id="spinner" class="spinner" hidden></div>
+    <div id="state" class="state" hidden></div>
+
+    <div id="info" class="info" hidden>
+      <div class="titles">
+        <p id="subtitle" class="subtitle"></p>
+        <h1 id="title" class="title"></h1>
+      </div>
+      <div class="timeline">
+        <span id="elapsed" class="time"></span>
+        <div class="bar"><div id="progress" class="progress"></div></div>
+        <span id="remaining" class="time"></span>
+      </div>
+    </div>
+
+    <div id="error" class="error" hidden></div>
+
+    <script type="module" src="/src/receiver/main.js"></script>
+  </body>
+</html>

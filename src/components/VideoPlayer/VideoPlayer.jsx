@@ -56,6 +56,9 @@ function withPlayerQualities(trackOptions, shakaOptions, shakaState) {
  *   buffering and every 10 s; `positionRef` holds the current time.
  * - `markers`: the stream's intros and credits (`stream.markers`), offered to
  *   skip while they play.
+ * - `remote`: while casting, the Chromecast's state and commands (`useCastPlayback`), which
+ *   the controls drive instead of the <video>; `cast` `{ status, deviceName, unreachable,
+ *   onCast, onStop }` shows the cast button when a device is around.
  */
 export default function VideoPlayer({
   src,
@@ -77,13 +80,16 @@ export default function VideoPlayer({
   durationHintMs,
   markers,
   previewThumbnails,
+  remote = null,
+  cast = null,
 }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
   const videoRef = useRef(null);
   const captionsRef = useRef(null);
-  const media = useMediaState(videoRef);
-  const shakaState = useShakaPlayer(videoRef, src, captionsRef, { startTime, mimeType, textTrack });
+  const localMedia = useMediaState(videoRef);
+  const media = remote ?? localMedia;
+  const shakaState = useShakaPlayer(videoRef, remote ? null : src, captionsRef, { startTime, mimeType, textTrack });
   const shakaOptions = useShakaTrackOptions(shakaState);
   const options = withPlayerQualities(trackOptions, shakaOptions, shakaState);
   const decision = withManifestDelivery(startDecision, shakaState.activeDelivery);
@@ -119,7 +125,7 @@ export default function VideoPlayer({
   // Live stats, refreshed every second while the Info tab is open.
   const { getLiveInfo } = shakaState;
   useEffect(() => {
-    if (settingsTab !== 'info') return undefined;
+    if (settingsTab !== 'info' || remote) return undefined;
     const tick = () => setLive(getLiveInfo());
     tick();
     const timer = setInterval(tick, 1000);
@@ -253,9 +259,13 @@ export default function VideoPlayer({
   const toggleSettings = (tab) => setSettingsTab((current) => (current === tab ? null : tab));
   const closeSettings = useCallback(() => setSettingsTab(null), []);
 
-  const loading = preparing || shakaState.status === 'loading' || (media.waiting && !media.paused);
-  const showBigPlay = shakaState.status === 'ready' && (!media.started || autoplayBlocked || media.ended) && !loading;
-  const failed = streamError || (shakaState.status === 'error' ? shakaState.error : null);
+  const loading = remote
+    ? preparing || !media.loaded || media.waiting
+    : preparing || shakaState.status === 'loading' || (media.waiting && !media.paused);
+  const ready = remote ? media.loaded || media.ended : shakaState.status === 'ready';
+  const showBigPlay = ready && (!media.started || (!remote && autoplayBlocked) || media.ended) && !loading;
+  const failed = streamError || (!remote && shakaState.status === 'error' ? shakaState.error : null);
+  const castAround = !!cast && ['NOT_CONNECTED', 'CONNECTING', 'CONNECTED'].includes(cast.status);
   const poster = artworkUrl(posterItem, 'background', 'background');
   const duration = media.duration || (durationHintMs ? durationHintMs / 1000 : 0);
   const remaining = Math.max(0, duration - media.currentTime);
@@ -289,7 +299,26 @@ export default function VideoPlayer({
         </div>
       )}
 
-      {!media.started && poster && <div className={styles.poster} style={{ backgroundImage: `url("${poster}")` }} />}
+      {(remote || !media.started) && poster && (
+        <div className={styles.poster} style={{ backgroundImage: `url("${poster}")` }} />
+      )}
+
+      {remote && (
+        <div className={styles.casting}>
+          <Icon name="cast" size={40} />
+          <p>{cast?.deviceName ? t('Playing on {{device}}', { device: cast.deviceName }) : t('Playing on the Chromecast')}</p>
+          {cast?.unreachable && (
+            <p className={styles.castWarning}>
+              {t('The Chromecast cannot reach the server at {{address}}: connect to it by its network address.', {
+                address: cast.unreachable,
+              })}
+            </p>
+          )}
+          <button type="button" onClick={cast?.onStop}>
+            {t('Stop casting')}
+          </button>
+        </div>
+      )}
 
       {/* click to play / pause, double-click for fullscreen */}
       <div
@@ -388,7 +417,7 @@ export default function VideoPlayer({
                 rate={media.rate}
                 decision={decision}
                 source={source}
-                live={live}
+                live={remote ? null : live}
                 onRate={media.setRate}
               />
             )}
@@ -409,7 +438,15 @@ export default function VideoPlayer({
               data-settings-toggle
               aria-expanded={!!settingsTab && settingsTab !== 'tracks'}
             />
-            {typeof document !== 'undefined' && document.pictureInPictureEnabled && (
+            {castAround && (
+              <PlayerIconButton
+                icon="cast"
+                label={cast.status === 'CONNECTED' ? t('Stop casting') : t('Cast to a device')}
+                active={cast.status === 'CONNECTED'}
+                onClick={cast.status === 'CONNECTED' ? cast.onStop : cast.onCast}
+              />
+            )}
+            {!remote && typeof document !== 'undefined' && document.pictureInPictureEnabled && (
               <PlayerIconButton icon="pip" label={t('Picture in picture (p)')} onClick={togglePip} />
             )}
             <PlayerIconButton

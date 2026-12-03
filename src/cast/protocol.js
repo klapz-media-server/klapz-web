@@ -1,0 +1,10 @@
+/**
+ * What Klapz's sender and its Cast receiver (`receiver.html`) say to each other beside the
+ * standard media messages, as JSON on their own namespace:
+ *
+ * - sender → receiver `{ type: 'GET_CAPABILITIES' }`;
+ * - receiver → sender `{ type: 'CAPABILITIES', capabilities }`, also sent unasked to each sender
+ *   that connects. `capabilities` is `{ video, videoUhd, audio }`: the video codecs the device
+ *   decodes up to 1080p and up to 2160p, and its audio codecs, as `MediaStream.codec` names them.
+ */
+export const CAST_NAMESPACE = 'urn:x-cast:io.klapz.cast';

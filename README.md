@@ -60,6 +60,36 @@ A click on the picture pauses / resumes, a double click toggles full screen.
 - The badge and the *Info* tab show the server's decision (`delivery`, `videoDecision`, `audioDecision`).
   The API does not give the transcoding speed yet (`decisionFromStream` will read `transcodeSpeed` once it exists).
 
+### Chromecast
+
+Casting opens **Klapz's own receiver**, `receiver.html` (`src/receiver`), built beside the app: the Chromecast loads
+that page, not Google's Default Media Receiver. Playback runs through Google's receiver framework (CAF) on the page's
+own `<video>`, so the standard media messages keep working (the sender's controls, the TV remote, Google Home, the
+phone's notification); everything on screen is Klapz's — idle screen, backdrop, title, timeline, pause, subtitles
+styled like the web player. Plain JS, no React: about 14 kB for the device.
+
+- **Setting it up**: register a *Custom Receiver* in the [Google Cast SDK Developer Console](https://cast.google.com/publish)
+  with the page's address — `https://<server>/web/receiver.html` when the server bundles the client, or wherever the
+  client is hosted — and build with its id in `VITE_CAST_APP_ID`. Until the application is published, only the
+  devices registered in that console (by serial number) open it. Without `VITE_CAST_APP_ID`, no cast button shows.
+- **The sender** (`cast/castSdk.js`, Chromium browsers on HTTPS or localhost) follows the session and asks the receiver
+  what its device decodes (`cast/protocol.js`): the receiver answers from `canDisplayType` — H.264, HEVC, VP9, AV1, VP8
+  at 1080p and at 2160p, and the audio the TV or amplifier takes (AC-3 and E-AC-3 included when it does).
+  `hooks/useCastPlayback.js` loads the stream on the device and mirrors its state with the same commands as
+  `useMediaState`, so the same controls, shortcuts, skip buttons and reports drive either.
+- **What is sent** (`cast/castProfile.js`): the file as it is (direct play) when it is MP4/WebM with codecs the device
+  decodes at the file's size; otherwise **DASH** whatever the browser's protocol setting, the video copied when the
+  device decodes it, encoded in H.264 otherwise, the audio in AAC. A device without 4K H.264 is kept off the server's
+  4K encode (encodes capped at 20 Mbps). In *Auto* the manifest lists the copy beside the encodes and the receiver's
+  player drops what it cannot decode. A direct play the device refuses falls back to DASH.
+- **Subtitles**: text ones as WebVTT beside the stream, switched on the device without a new stream; pictures (PGS,
+  DVD) are burned in.
+- Casting starts or stops the stream again at the current position, for the new player. Leaving the player stops what
+  the device plays; the session stays up for the next one. There is no speed control while casting.
+- The device reads the stream at the server's address: a server reached at `127.0.0.1`/`localhost` cannot be cast
+  (the player says so). The server lets any origin read `/streams/…` (their address carries the stream's secret), so
+  a receiver hosted elsewhere than the server reads them too.
+
 ### Test streams
 
 `?src=sintel|angel-one|bbb|<url of a .mpd>` (or `VITE_TEST_MPD`) plays a test manifest instead

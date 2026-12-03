@@ -1,0 +1,226 @@
+/* Klapz's Cast receiver, on a TV: sizes follow the screen's width, nothing is pointed at. */
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--color-text-primary);
+  font-family: var(--font);
+  cursor: none;
+}
+
+video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+/* The video shows only once it plays: before, the backdrop (or the idle screen) does. */
+body:not([data-playing='true']) video {
+  visibility: hidden;
+}
+
+video::cue {
+  background: rgba(0, 0, 0, 0.62);
+  color: var(--color-text-primary);
+  font-family: var(--font);
+  font-size: 3.4vw;
+  line-height: 1.4;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---- idle: the logo over the brand's blur */
+
+.splash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2vw;
+  background:
+    radial-gradient(ellipse at 15% 10%, var(--ultrablur-tl), transparent 60%),
+    radial-gradient(ellipse at 85% 10%, var(--ultrablur-tr), transparent 60%),
+    radial-gradient(ellipse at 15% 90%, var(--ultrablur-bl), transparent 60%),
+    radial-gradient(ellipse at 85% 90%, var(--ultrablur-br), transparent 60%),
+    var(--color-bg);
+}
+
+.logo {
+  width: 26vw;
+  height: auto;
+  overflow: visible;
+}
+
+.logo .letters {
+  fill: var(--color-text-primary);
+}
+
+.logo .chips {
+  fill: var(--color-accent);
+}
+
+.splash p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 1.6vw;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* ---- what plays: its backdrop until the first picture */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.4);
+  transition: opacity 0.6s var(--ease);
+}
+
+body[data-playing='true'] .backdrop {
+  opacity: 0;
+}
+
+/* ---- title and timeline, at the bottom over a shade */
+
+.info {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 10vw 5vw 3.4vw;
+  background: linear-gradient(to top, rgba(10, 4, 6, 0.92), rgba(10, 4, 6, 0.55) 55%, transparent);
+  animation: rise 0.35s var(--ease);
+}
+
+.titles {
+  margin-bottom: 1.6vw;
+}
+
+.subtitle {
+  margin: 0 0 0.4vw;
+  color: var(--color-accent);
+  font-size: 1.4vw;
+  font-weight: 600;
+}
+
+.title {
+  margin: 0;
+  font-size: 2.8vw;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+}
+
+.time {
+  min-width: 6vw;
+  color: var(--color-text-default);
+  font-size: 1.3vw;
+  font-variant-numeric: tabular-nums;
+}
+
+.time:last-child {
+  text-align: right;
+}
+
+.bar {
+  flex: 1;
+  height: 0.35vw;
+  min-height: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(251, 245, 236, 0.22);
+  overflow: hidden;
+}
+
+.progress {
+  height: 100%;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+/* ---- state in the middle: paused, waiting */
+
+.spinner,
+.state {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.spinner {
+  width: 5vw;
+  height: 5vw;
+  border: 0.45vw solid rgba(251, 245, 236, 0.2);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+.state {
+  width: 7vw;
+  height: 7vw;
+  border-radius: 50%;
+  background: var(--color-surface-glass);
+}
+
+.state[data-icon='pause']::before,
+.state[data-icon='pause']::after {
+  content: '';
+  position: absolute;
+  top: 30%;
+  width: 12%;
+  height: 40%;
+  border-radius: 2px;
+  background: var(--color-text-primary);
+}
+
+.state[data-icon='pause']::before {
+  left: 34%;
+}
+
+.state[data-icon='pause']::after {
+  right: 34%;
+}
+
+.error {
+  position: absolute;
+  top: 6vw;
+  left: 50%;
+  translate: -50% 0;
+  padding: 1vw 2vw;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-glass);
+  color: var(--color-alert);
+  font-size: 1.5vw;
+  font-weight: 600;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5vw);
+  }
+}
