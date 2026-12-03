@@ -25,6 +25,7 @@ export const CONTINUE_WATCHING = gql`
       edges {
         reason
         lastViewedAt
+        previewThumbnailUrl
         node {
           ...CardFields
         }

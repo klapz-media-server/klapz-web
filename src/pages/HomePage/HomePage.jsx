@@ -154,7 +154,9 @@ export default function HomePage() {
         query={CONTINUE_WATCHING}
         variables={{ first: 20 }}
         variant="wide"
-        select={(d) => d.continueWatching.edges.map((e) => e.node)}
+        select={(d) =>
+          d.continueWatching.edges.map((e) => ({ ...e.node, previewThumbnailUrl: e.previewThumbnailUrl }))
+        }
       />
 
       {firstMovies && <GenreBar library={firstMovies} />}
