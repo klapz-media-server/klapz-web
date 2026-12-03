@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { START_STREAM, STOP_STREAM } from '../graphql/mutations';
 import { serverUrl } from '../servers/serverStore';
-import { canDecodeAudio, canDecodeVideo, directPlayMime } from '../utils/capabilities';
+import { canDecodeAudio, canDecodeVideo, directPlayMime, playsHdr } from '../utils/capabilities';
 import { sendBeacon } from '../utils/gqlBeacon';
 import { copyableVideoCodecs, manifestMime } from '../utils/streamProtocol';
 
@@ -28,9 +28,9 @@ const SUBTITLE_FORMATS = ['WEBVTT', 'ASS', 'TTML'];
  * `request` is `{ audioId, subtitleId, quality, noDirectPlay, positionMs, protocol }`, where
  * `quality` is 'original' (copy the video when possible), 'auto' (every quality
  * announced, the player choosing among them) or a video bitrate cap in bits per second,
- * and `protocol` is 'DASH' (the default) or 'HLS'.
+ * and `protocol` is 'DASH' (the default) or 'HLS'. `hdr` is `playsHdr`'s answer.
  */
-export function buildStreamInput({ file, version, request, playbackId, key }) {
+export function buildStreamInput({ file, version, request, playbackId, key, hdr = false }) {
   const streams = file.streams ?? [];
   const audio = streams.find((s) => s.id === request.audioId) ?? streams.find((s) => s.kind === 'AUDIO');
   const subtitle = request.subtitleId ? streams.find((s) => s.id === request.subtitleId) : null;
@@ -65,6 +65,8 @@ export function buildStreamInput({ file, version, request, playbackId, key }) {
       // Sent as they are when the browser decodes them (HEVC in Chrome with a hardware decoder)
       // and the protocol carries them.
       videoCodecs: copyable,
+      // HDR video is copied only for a browser that shows it; otherwise it is tone-mapped.
+      hdr,
       // Adaptive on the client's side, as a browser player does it: the manifest lists the
       // copy of the video (with its real codec) and every encode, and Shaka chooses by the
       // link. Video that cannot be copied (a codec the browser cannot decode, or that the
@@ -98,47 +100,48 @@ export function useStreamSession({ file, version, request, playbackId }) {
     let cancelled = false;
     let started = null;
     const key = `${playbackId}-${++counter}`;
-    const { input, loadMime, subtitle } = buildStreamInput({ file, version, request, playbackId, key });
     setState((s) => ({ ...s, status: 'starting', error: null }));
 
     const stop = (session) =>
       client.mutate({ mutation: STOP_STREAM, variables: { input: { session: session.id } } }).catch(() => {});
 
-    client
-      .mutate({ mutation: START_STREAM, variables: { input } })
-      .then(({ data }) => {
-        const payload = data?.startStream;
-        const error = payload?.userErrors?.[0];
-        if (cancelled) {
-          if (payload?.session) stop(payload.session);
-          return;
-        }
-        if (error || !payload?.stream) {
-          setState({ status: 'error', error: error ?? { code: 'UNKNOWN' } });
-          return;
-        }
-        started = payload.session;
-        sessionRef.current = payload.session;
-        setState({
-          status: 'ready',
-          // The server hands out paths (`/streams/…?token=…`): on the chosen server.
-          stream: {
-            ...payload.stream,
-            url: serverUrl(payload.stream.url),
-            subtitlesUrl: serverUrl(payload.stream.subtitlesUrl),
-            subtitleFiles: (payload.stream.subtitleFiles ?? []).map((f) => ({ ...f, url: serverUrl(f.url) })),
-            markers: payload.stream.markers?.nodes ?? [],
-          },
-          session: payload.session,
-          mime: loadMime,
-          input,
-          subtitle,
-          startTime: input.positionMs / 1000,
-        });
-      })
-      .catch((e) => {
-        if (!cancelled) setState({ status: 'error', error: { code: 'NETWORK', message: e.message } });
+    const start = async () => {
+      const hdr = await playsHdr(file, version);
+      if (cancelled) return;
+      const { input, loadMime, subtitle } = buildStreamInput({ file, version, request, playbackId, key, hdr });
+      const { data } = await client.mutate({ mutation: START_STREAM, variables: { input } });
+      const payload = data?.startStream;
+      const error = payload?.userErrors?.[0];
+      if (cancelled) {
+        if (payload?.session) stop(payload.session);
+        return;
+      }
+      if (error || !payload?.stream) {
+        setState({ status: 'error', error: error ?? { code: 'UNKNOWN' } });
+        return;
+      }
+      started = payload.session;
+      sessionRef.current = payload.session;
+      setState({
+        status: 'ready',
+        // The server hands out paths (`/streams/…?token=…`): on the chosen server.
+        stream: {
+          ...payload.stream,
+          url: serverUrl(payload.stream.url),
+          subtitlesUrl: serverUrl(payload.stream.subtitlesUrl),
+          subtitleFiles: (payload.stream.subtitleFiles ?? []).map((f) => ({ ...f, url: serverUrl(f.url) })),
+          markers: payload.stream.markers?.nodes ?? [],
+        },
+        session: payload.session,
+        mime: loadMime,
+        input,
+        subtitle,
+        startTime: input.positionMs / 1000,
       });
+    };
+    start().catch((e) => {
+      if (!cancelled) setState({ status: 'error', error: { code: 'NETWORK', message: e.message } });
+    });
 
     return () => {
       cancelled = true;

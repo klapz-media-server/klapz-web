@@ -62,3 +62,48 @@ export function directPlayMime(version, audioCodec) {
   const probe = document.createElement('video');
   return probe.canPlayType(mime) ? mime : null;
 }
+
+/** HDR transfers, as `MediaStream.video.color.transfer` names them and as Media Capabilities does. */
+const HDR_TRANSFERS = { smpte2084: 'pq', 'arib-std-b67': 'hlg' };
+
+/** 10-bit codecs: HDR video is 10-bit, which the 8-bit probes above say nothing of. */
+const HDR_VIDEO_CODECS = {
+  hevc: 'hvc1.2.4.L153.B0',
+  h265: 'hvc1.2.4.L153.B0',
+  vp9: 'vp09.02.51.10',
+  av1: 'av01.0.13M.10',
+};
+
+/**
+ * Whether this browser shows `file`'s HDR video as it is (`startStream`'s `hdr`): on an HDR
+ * screen, decoding its codec at 10 bits with its transfer. False for SDR video, for which it
+ * means nothing, and for Dolby Vision profile 5, which has no HDR10 base layer for a browser to
+ * show. Read at each stream, so a window moved to another screen counts from the next one.
+ */
+export async function playsHdr(file, version) {
+  const video = file.streams?.find((s) => s.kind === 'VIDEO')?.video;
+  const transferFunction = HDR_TRANSFERS[video?.color?.transfer];
+  const id = HDR_VIDEO_CODECS[version.videoCodec?.toLowerCase()];
+  if (!transferFunction || !id || video.dolbyVision?.profile === 5) return false;
+  if (!window.matchMedia?.('(dynamic-range: high)').matches) return false;
+  const contentType = `video/mp4; codecs="${id}"`;
+  if (!navigator.mediaCapabilities) return mseSupports(contentType);
+  try {
+    const { supported } = await navigator.mediaCapabilities.decodingInfo({
+      type: 'media-source',
+      video: {
+        contentType,
+        width: version.width || 1920,
+        height: version.height || 1080,
+        bitrate: version.bitrate || 20_000_000,
+        framerate: version.frameRate || 24,
+        transferFunction,
+        colorGamut: 'rec2020',
+      },
+    });
+    return supported;
+  } catch {
+    // A browser that refuses the HDR members: the codec alone.
+    return mseSupports(contentType);
+  }
+}
