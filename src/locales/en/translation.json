@@ -477,6 +477,7 @@
   "Server wait per segment": "Server wait per segment",
   "Servers": "Servers",
   "Set a password": "Set a password",
+  "Set by the server in {{variable}}: change it there and restart the server.": "Set by the server in {{variable}}: change it there and restart the server.",
   "Set for this library by {{username}} on {{date}}": "Set for this library by {{username}} on {{date}}",
   "Set for this library on {{date}}": "Set for this library on {{date}}",
   "Set one in your account settings.": "Set one in your account settings.",
