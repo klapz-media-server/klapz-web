@@ -889,6 +889,8 @@ export const SERVER_SETTING_FIELDS = `
   value
   defaultValue
   isDefault
+  readOnly
+  environmentVariable
   optional
   choices
   minimum

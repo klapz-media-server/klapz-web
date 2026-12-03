@@ -477,6 +477,7 @@
   "Server wait per segment": "Attente serveur par segment",
   "Servers": "Serveurs",
   "Set a password": "Définir un mot de passe",
+  "Set by the server in {{variable}}: change it there and restart the server.": "Défini par le serveur dans {{variable}} : modifiez-le là et redémarrez le serveur.",
   "Set for this library by {{username}} on {{date}}": "Choisi pour cette bibliothèque par {{username}} le {{date}}",
   "Set for this library on {{date}}": "Choisi pour cette bibliothèque le {{date}}",
   "Set one in your account settings.": "Définissez-en un dans les réglages de votre compte.",

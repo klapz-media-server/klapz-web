@@ -3,6 +3,7 @@ import { useMutation } from '@apollo/client/react';
 import { useTranslation } from 'react-i18next';
 import Button from '../../components/Button/Button';
 import Dropdown, { DropdownItem } from '../../components/Dropdown/Dropdown';
+import Icon from '../../components/Icon/Icon';
 import SegmentedControl from '../../components/SegmentedControl/SegmentedControl';
 import SettingsSection from '../../components/SettingsSection/SettingsSection';
 import TextField from '../../components/TextField/TextField';
@@ -13,12 +14,18 @@ import styles from './ServerPage.module.css';
 
 /**
  * The control a setting's kind calls for. `onChange` receives the new value as text; `error`
- * shows under a field the owner types in, where the value refused is.
+ * shows under a field the owner types in, where the value refused is. A setting the server was
+ * started with (`readOnly`) shows its value, and takes no change.
  */
-export function SettingControl({ setting, label, disabled, error, onChange }) {
+export function SettingControl({ setting, label, disabled: busy, error, onChange }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(setting.value);
   useEffect(() => setDraft(setting.value), [setting.value]);
+  const disabled = busy || setting.readOnly;
+
+  if (setting.readOnly && setting.kind === 'CHOICE') {
+    return <span className={styles.settingFixed}>{setting.value}</span>;
+  }
 
   if (setting.kind === 'BOOLEAN') {
     return (
@@ -122,12 +129,12 @@ export function useSaveSetting(setting) {
       value = integerValue(setting, value);
       if (value === undefined) return setFailure(invalidText(t, setting));
     }
-    if (value === setting.value || (value === null && setting.isDefault)) return;
+    if (setting.readOnly || value === setting.value || (value === null && setting.isDefault)) return;
     try {
       const { data } = await update({ variables: { input: { settings: [{ key: setting.key, value }] } } });
       // One setting is sent at a time: whatever field the refusal names, it is this one's.
       const refused = data?.updateServerSettings.userErrors[0];
-      if (refused) setFailure(refused.code === 'INVALID_VALUE' ? invalidText(t, setting) : refused.message);
+      if (refused) setFailure(refusalText(t, setting, refused));
     } catch (error) {
       setFailure(error.message);
     }
@@ -135,13 +142,46 @@ export function useSaveSetting(setting) {
   return { save, saving: loading, failure };
 }
 
-/** Under a setting: its key, whether an owner moved it off its default, and going back to it. */
+/** Why the server refused a server setting's value, for a person. */
+function refusalText(t, setting, refused) {
+  switch (refused.code) {
+    case 'INVALID_VALUE':
+      return invalidText(t, setting);
+    case 'READ_ONLY':
+      return readOnlyText(t, setting);
+    default:
+      return refused.message;
+  }
+}
+
+/** That the server was started with a setting's value, and where it comes from. */
+function readOnlyText(t, setting) {
+  return t('Set by the server in {{variable}}: change it there and restart the server.', { variable: setting.environmentVariable });
+}
+
+/** That a setting is set by the server, which no owner changes from here. */
+function ReadOnlyNote({ setting }) {
+  const { t } = useTranslation();
+  return (
+    <span className={styles.settingReadOnly}>
+      <Icon name="lock" size={14} />
+      {readOnlyText(t, setting)}
+    </span>
+  );
+}
+
+/**
+ * Under a setting: its key, whether an owner moved it off its default, and going back to it; or
+ * that the server was started with its value.
+ */
 export function SettingFoot({ setting, disabled, onReset }) {
   const { t } = useTranslation();
   return (
     <div className={styles.settingFoot}>
       <code className={styles.settingKey}>{setting.key}</code>
-      {setting.isDefault ? (
+      {setting.readOnly ? (
+        <ReadOnlyNote setting={setting} />
+      ) : setting.isDefault ? (
         <span>{t('Default value')}</span>
       ) : (
         <>
