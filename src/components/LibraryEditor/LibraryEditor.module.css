@@ -201,18 +201,17 @@
   }
 }
 
-/* The language and its optional region, side by side in one field. */
-.locale {
+/* The editor inside a page: its button sits under the form, on the right. */
+.inline {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.language {
-  flex: 1;
-  min-width: 0;
-}
-
-.region {
-  width: 84px;
-  text-transform: uppercase;
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
 }

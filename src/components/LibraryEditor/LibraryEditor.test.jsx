@@ -85,10 +85,24 @@ function newLibrary(owner, mocks = []) {
   return onClose;
 }
 
-function fill({ title, folder, region }) {
+function fill({ title, folder }) {
   fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: title } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Folder 1' }), { target: { value: folder } });
-  if (region !== undefined) fireEvent.change(screen.getByRole('textbox', { name: 'Region' }), { target: { value: region } });
+}
+
+const localeField = () => screen.getByRole('combobox', { name: 'Metadata language' });
+
+/** Opens the language list once the server's languages are in, and gives the names it offers. */
+async function openLocales(waitFor = 'German') {
+  fireEvent.keyDown(localeField(), { key: 'ArrowDown' });
+  await screen.findByText(waitFor);
+  // Each option shows its name, then its tag.
+  return screen.getAllByRole('option').map((option) => option.firstChild.textContent);
+}
+
+async function pickLocale(name) {
+  await openLocales(name);
+  fireEvent.click(screen.getByText(name));
 }
 
 describe('LibraryEditor', () => {
@@ -103,13 +117,15 @@ describe('LibraryEditor', () => {
     expect(screen.queryByRole('button', { name: 'Select this folder' })).toBeNull();
   });
 
-  it('offers the server languages, without those no metadata comes in', async () => {
+  it('offers the server languages with their regions, without those no metadata comes in', async () => {
     newLibrary(true);
-    const picker = screen.getByRole('combobox', { name: 'Metadata language' });
-    await screen.findByRole('option', { name: 'German' });
-    expect([...picker.options].map((option) => option.textContent)).toEqual(['English', 'French', 'German']);
-    expect(picker.value).toBe('EN');
-    expect(screen.getByRole('textbox', { name: 'Region' }).value).toBe('US');
+    expect(screen.getByText('English (United States)')).toBeTruthy();
+    const labels = await openLocales();
+    expect(labels).toContain('French (Canada)');
+    expect(labels).toContain('English (United States)');
+    expect(labels).not.toContain('Undetermined');
+    const french = labels.indexOf('French');
+    expect(labels.slice(french, french + 5)).toEqual(['French', 'French (Belgium)', 'French (Canada)', 'French (France)', 'French (Switzerland)']);
   });
 
   it('creates a library with the language and region chosen', async () => {
@@ -126,43 +142,33 @@ describe('LibraryEditor', () => {
     const onClose = newLibrary(true, [
       created({ title: 'Films', kind: 'MOVIE', language: { language: 'FR', region: 'CA' }, roots: ['/media/films'] }, { library, userErrors: [] }),
     ]);
-    await screen.findByRole('option', { name: 'French' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata language' }), { target: { value: 'FR' } });
-    fill({ title: 'Films', folder: '/media/films', region: 'ca' });
+    await pickLocale('French (Canada)');
+    fill({ title: 'Films', folder: '/media/films' });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it('sends no region when it is left empty', async () => {
+  it('sends no region for a language alone', async () => {
     const onClose = newLibrary(true, [
       created({ title: 'Filme', kind: 'MOVIE', language: { language: 'DE' }, roots: ['/media/filme'] }, { library: null, userErrors: [] }),
     ]);
-    await screen.findByRole('option', { name: 'German' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata language' }), { target: { value: 'DE' } });
-    fill({ title: 'Filme', folder: '/media/filme', region: '' });
+    await pickLocale('German');
+    fill({ title: 'Filme', folder: '/media/filme' });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-  });
-
-  it('refuses a region that is not one before asking the server', async () => {
-    const onClose = newLibrary(true);
-    fill({ title: 'Films', folder: '/media/films', region: 'Can' });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    expect(await screen.findByText('A region of two letters, such as CA, or three digits, such as 419.')).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Metadata language' }).getAttribute('aria-invalid')).toBe('true');
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('shows the server refusing the language beside it', async () => {
     const onClose = newLibrary(true, [
       created(
-        { title: 'Films', kind: 'MOVIE', language: { language: 'EN', region: 'ZZ' }, roots: ['/media/films'] },
+        { title: 'Films', kind: 'MOVIE', language: { language: 'EN', region: 'US' }, roots: ['/media/films'] },
         { library: null, userErrors: [{ __typename: 'LibraryUserError', field: ['input', 'language'], code: 'INVALID_LANGUAGE' }] },
       ),
     ]);
-    fill({ title: 'Films', folder: '/media/films', region: 'ZZ' });
+    fill({ title: 'Films', folder: '/media/films' });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    expect(await screen.findByText('A region of two letters, such as CA, or three digits, such as 419.')).toBeTruthy();
+    expect(await screen.findByText('The server does not take this language.')).toBeTruthy();
+    expect(localeField().getAttribute('aria-invalid')).toBe('true');
     expect(onClose).not.toHaveBeenCalled();
   });
 

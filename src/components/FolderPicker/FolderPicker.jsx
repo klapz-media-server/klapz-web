@@ -33,7 +33,7 @@ function moveFocus(e) {
   }
 }
 
-function PickerDialog({ start, onPick, onClose }) {
+function Picker({ start, inline, onPick, onClose }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const listRef = useRef(null);
@@ -125,24 +125,25 @@ function PickerDialog({ start, onPick, onClose }) {
     );
   }
 
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="wide"
-      title={t('Choose a folder')}
-      description={t('The folders of the server, as it sees them.')}
-      actions={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('Cancel')}
-          </Button>
-          <Button variant="accent" icon="check" disabled={!listing?.path || loading} onClick={() => onPick(listing.path)}>
-            {t('Select this folder')}
-          </Button>
-        </>
-      }
-    >
+  const actions = (
+    <>
+      <Button variant="ghost" size={inline ? 'sm' : 'md'} onClick={onClose}>
+        {t('Cancel')}
+      </Button>
+      <Button
+        variant="accent"
+        size={inline ? 'sm' : 'md'}
+        icon="check"
+        disabled={!listing?.path || loading}
+        onClick={() => onPick(listing.path)}
+      >
+        {t('Select this folder')}
+      </Button>
+    </>
+  );
+
+  const content = (
+    <>
       {startMissed && !path && <p className={styles.hint}>{t('The server finds no folder at the path typed: browse from the top.')}</p>}
       <div className={styles.toolbar}>
         <Button
@@ -174,6 +175,28 @@ function PickerDialog({ start, onPick, onClose }) {
       <div className={styles.body} aria-busy={loading || undefined}>
         {body}
       </div>
+    </>
+  );
+
+  if (inline) {
+    return (
+      <section className={styles.panel} aria-label={t('Choose a folder')}>
+        {content}
+        <div className={styles.panelActions}>{actions}</div>
+      </section>
+    );
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="wide"
+      title={t('Choose a folder')}
+      description={t('The folders of the server, as it sees them.')}
+      actions={actions}
+    >
+      {content}
     </Dialog>
   );
 }
@@ -182,13 +205,15 @@ function PickerDialog({ start, onPick, onClose }) {
  * Browses the server's folders and picks one, for an owner choosing a library's. Starts at
  * `start` when the server finds a folder there, otherwise at its drives (or `/`).
  * `onPick(path)` receives the path as the server writes it; the picker then closes.
+ * `inline` shows it as a panel in the page rather than in a dialog.
  */
-export default function FolderPicker({ open, start, onClose, onPick }) {
+export default function FolderPicker({ open, start, inline = false, onClose, onPick }) {
   // Mounted only while open, so each opening starts afresh from `start`.
   if (!open) return null;
   return (
-    <PickerDialog
+    <Picker
       start={start?.trim() || null}
+      inline={inline}
       onClose={onClose}
       onPick={(path) => {
         onPick(path);

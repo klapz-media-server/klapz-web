@@ -21,8 +21,15 @@ const IGNORED_BY = {
   'transcoder.tone_mapping.peak': ['bt2390'],
 };
 
+/** The switch turning tone mapping on: off, every other setting of tone mapping is moot. */
+const TONE_MAPPING = 'transcoder.tone_mapping.enabled';
+
 /** Whether a setting has an effect given the current values of its namespace. */
 export function settingApplies(setting, settings) {
+  if (setting.key.startsWith('transcoder.tone_mapping.') && setting.key !== TONE_MAPPING) {
+    const toneMapping = settings.find((other) => other.key === TONE_MAPPING);
+    if (toneMapping?.value === 'false') return false;
+  }
   const ignoredBy = IGNORED_BY[setting.key];
   if (!ignoredBy) return true;
   const algorithm = settings.find((other) => other.key === 'transcoder.tone_mapping.algorithm');

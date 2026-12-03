@@ -124,45 +124,6 @@
   font-size: 13px;
 }
 
-/* The scanned folders sit under the header, across the whole card, one per line. */
-.libraryRoots {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 0;
-  padding: 6px 0;
-  list-style: none;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.libraryRoots li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 3px 12px;
-  color: var(--color-text-muted);
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 12px;
-}
-
-.libraryRoots li span {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.libraryRoots svg {
-  flex-shrink: 0;
-  color: var(--color-text-faint);
-}
-
-.libraryNoRoot {
-  padding-left: 56px;
-}
-
 .libraryActions {
   display: flex;
   flex-wrap: wrap;
@@ -181,10 +142,6 @@
   .libraryActions {
     width: 100%;
   }
-
-  .libraryNoRoot {
-    padding-left: 0;
-  }
 }
 
 .waiting {
@@ -197,18 +154,6 @@
   color: var(--color-text-muted);
   font-size: 14px;
   line-height: 1.5;
-}
-
-.settingChoice {
-  background: var(--color-control);
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 14px;
-}
-
-.settingDefault {
-  margin-left: 8px;
-  color: var(--color-text-faint);
-  font-size: 12px;
 }
 
 .settingFoot {
@@ -254,6 +199,15 @@
   margin-top: 8px;
 }
 
+/* Its arrow turns as it opens and closes, as the side menu's. */
+.advancedToggle svg {
+  transition: transform 0.15s;
+}
+
+.advancedToggle button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
 .settingNumber {
   flex-shrink: 0;
   width: 190px;
@@ -280,41 +234,40 @@
   white-space: nowrap;
 }
 
-.analysisNote {
-  margin-top: 10px;
-  color: var(--color-text-faint);
-  font-size: 13px;
-}
-
+/* Each line of a task under a rule, apart from what comes before it. */
 .analysisLine {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.settingFoot + .analysisLine,
-.settingFailure + .analysisLine,
-.analysisNote + .analysisLine {
-  margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid rgba(247, 187, 89, 0.08);
 }
 
+.analysisLine + .analysisLine,
+.settingFailure + .analysisLine {
+  margin-top: 16px;
+}
+
+
+/* As a settings block: the title with its control on the right, the description under both. */
 .analysisLineHead {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
 .analysisLineTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--color-text-default);
   font-size: 14px;
   font-weight: 700;
 }
 
 .analysisLineDescription {
-  margin-top: 2px;
+  margin-top: -4px;
   color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;
@@ -323,11 +276,9 @@
 @media (max-width: 640px) {
   .analysisLineHead {
     flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
   }
-}
-
-.settingOwn {
-  color: var(--color-accent);
 }
 
 .settingReadOnly {
@@ -353,4 +304,52 @@
   display: flex;
   justify-content: center;
   padding: 32px 0;
+}
+
+/* A library's page: its parts one under the other, its form in a card. */
+.panelTitle {
+  color: var(--color-text-primary);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.group {
+  margin-top: 12px;
+}
+
+.card {
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  background: rgba(247, 187, 89, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(247, 187, 89, 0.07);
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-alert) 10%, transparent);
+}
+
+.confirmText {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.confirmActions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 18px 16px;
+  }
 }
