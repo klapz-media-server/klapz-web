@@ -85,14 +85,18 @@ export default function TopBar() {
         </NavLink>
         <LibraryMenu label={t('Movies')} icon="movie" libraries={movies} currentId={currentId} />
         <LibraryMenu label={t('TV Shows')} icon="tv" libraries={shows} currentId={currentId} />
-        {owner && (
-          <NavLink to="/servers" className={styles.link}>
-            <Icon name="server" size={18} className={styles.linkIcon} />
-            <span className={styles.linkLabel}>{t('Server')}</span>
-          </NavLink>
-        )}
       </nav>
       <div className={styles.end}>
+        {owner && (
+          <NavLink
+            to="/servers"
+            className={styles.iconButton}
+            aria-label={t('Server')}
+            title={t('Server')}
+          >
+            <Icon name="server" size={20} />
+          </NavLink>
+        )}
         <AccountMenu />
       </div>
     </header>
