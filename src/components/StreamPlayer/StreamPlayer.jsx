@@ -2,9 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from 'react-i18next';
 import { REPORT_PLAYBACK, REPORT_VIEWING } from '../../graphql/mutations';
+import { reachableFromCast } from '../../cast/castProfile';
+import { endCastSession, requestCastSession } from '../../cast/castSdk';
+import { useCast } from '../../hooks/useCast';
+import { useCastPlayback } from '../../hooks/useCastPlayback';
 import { defaultAudioId, defaultSubtitleId, useServerTrackOptions } from '../../hooks/useServerTrackOptions';
-import { useStreamSession } from '../../hooks/useStreamSession';
-import { directPlayMime } from '../../utils/capabilities';
+import { receiverFor, useStreamSession } from '../../hooks/useStreamSession';
+import { serverUrl } from '../../servers/serverStore';
+import { artworkUrl } from '../../utils/artwork';
 import { languageLabel } from '../../utils/format';
 import { sendBeacon } from '../../utils/gqlBeacon';
 import { decisionFromStream } from '../../utils/playback';
@@ -13,6 +18,22 @@ import VideoPlayer from '../VideoPlayer/VideoPlayer';
 
 /** What Shaka loads a subtitle served apart as, by the format the server sent it in. */
 const SUBTITLE_MIME = { WEBVTT: 'text/vtt', ASS: 'text/x-ssa', SRT: 'text/srt', TTML: 'application/ttml+xml' };
+
+/** Ids of the subtitles handed to a Chromecast beside the stream, clear of the ones its manifest lists. */
+const CAST_TRACK_IDS = 1000;
+
+/** The quality a playback starts at: the file as is when the player reads it, else every quality. */
+function startingQuality(version, audio, cast) {
+  return receiverFor({ cast }).directPlayMime(version, audio?.codec) ? 'original' : 'auto';
+}
+
+const absolute = (url) => {
+  try {
+    return url ? new URL(url, window.location.href).href : null;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Real playback of an item's file: starts a stream on the server
@@ -28,19 +49,24 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
   const lastReport = useRef(null);
 
   const streams = file.streams ?? [];
+  // A connected Chromecast plays instead of this browser, once its receiver has said what it decodes.
+  const castState = useCast();
+  const castCapabilities = castState.status === 'CONNECTED' ? castState.capabilities : null;
+  const casting = !!castCapabilities;
   const [request, setRequest] = useState(() => {
     const audioId = defaultAudioId(streams);
     const audio = streams.find((s) => s.id === audioId);
     return {
       audioId,
       subtitleId: defaultSubtitleId(streams, audioId),
-      // The file as is when the browser plays it; otherwise every quality, the player
+      // The file as is when the player reads it; otherwise every quality, the player
       // choosing by the link — the copy of the video first when the file allows it.
-      quality: directPlayMime(version, audio?.codec) ? 'original' : 'auto',
+      quality: startingQuality(version, audio, castCapabilities),
       noDirectPlay: false,
       positionMs: startMs,
       // DASH or HLS, as chosen in the settings; read once per playback.
       protocol: getStreamProtocol(),
+      cast: castCapabilities,
     };
   });
 
@@ -62,26 +88,34 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
     }));
   }, []);
 
+  // Casting starts, or ends: the stream starts again where it was, for the new player.
+  useEffect(() => {
+    if ((request.cast ?? null) === castCapabilities) return;
+    const audio = streams.find((s) => s.id === request.audioId);
+    change({ cast: castCapabilities, quality: startingQuality(version, audio, castCapabilities), noDirectPlay: false });
+  }, [castCapabilities, request.cast, request.audioId, streams, version, change]);
+
   // A track the conversion serves beside it, or none, is switched in the player; any other
-  // (a sidecar, or any track during direct play) takes a new stream.
+  // (a sidecar, a track during direct play, or any once a subtitle is burned in) takes a new stream.
   const startedSubtitleId = session.subtitle?.id ?? null;
   const chooseSubtitle = useCallback(
     (id) => {
       const served =
         !!stream &&
         stream.delivery !== 'DIRECT_PLAY' &&
+        session.input?.subtitles !== 'BURN' &&
         (id === null || id === startedSubtitleId || stream.subtitleFiles?.some((f) => f.track === id));
       if (served) setSubtitleId(id);
       else change({ subtitleId: id });
     },
-    [stream, startedSubtitleId, change],
+    [stream, session.input, startedSubtitleId, change],
   );
   const onTrackChange = useCallback(
     (patch) => ('subtitleId' in patch ? chooseSubtitle(patch.subtitleId) : change(patch)),
     [chooseSubtitle, change],
   );
 
-  const canDirectPlay = !!directPlayMime(version);
+  const canDirectPlay = !!receiverFor(request).directPlayMime(version);
   const serverOptions = useServerTrackOptions({
     file,
     version,
@@ -90,7 +124,7 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
     canDirectPlay,
   });
   // The qualities of an adaptive stream are the player's to choose: VideoPlayer lists them.
-  const adaptive = session.input?.quality === 'CLIENT_ADAPTIVE' && stream?.delivery !== 'DIRECT_PLAY';
+  const adaptive = session.input?.quality === 'CLIENT_ADAPTIVE' && stream?.delivery !== 'DIRECT_PLAY' && !casting;
   const trackOptions = useMemo(() => ({ ...serverOptions, adaptive }), [serverOptions, adaptive]);
 
   // ---- reports
@@ -150,6 +184,47 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
     return served ? { url: served.url, mimeType: SUBTITLE_MIME[served.format], language, label } : null;
   }, [stream, subtitleStream, startedSubtitleId]);
 
+  // ---- what the Chromecast loads: the stream made for it, its subtitles beside it in WebVTT
+  const castStream = casting && session.cast && stream ? stream : null;
+  const castTracks = useMemo(() => {
+    if (!castStream) return [];
+    const served = [...(castStream.subtitleFiles ?? [])];
+    if (
+      session.input?.subtitles === 'TEXT' &&
+      castStream.subtitlesUrl &&
+      !served.some((f) => f.track === startedSubtitleId)
+    ) {
+      served.unshift({ track: startedSubtitleId, url: castStream.subtitlesUrl, format: castStream.subtitleFormat });
+    }
+    return served
+      .filter((f) => f.format === 'WEBVTT')
+      .map((f, i) => {
+        const track = streams.find((s) => s.id === f.track);
+        return {
+          trackId: CAST_TRACK_IDS + i,
+          streamId: f.track,
+          url: f.url,
+          language: track?.language?.tag ?? null,
+          label: track?.title || languageLabel(track?.language),
+        };
+      });
+  }, [castStream, session.input, startedSubtitleId, streams]);
+  const castLoad = useMemo(
+    () =>
+      castStream && {
+        url: castStream.url,
+        contentType: session.mime,
+        startTime: session.startTime,
+        title,
+        subtitle,
+        image: absolute(artworkUrl(posterItem, 'background', 'background')),
+        tracks: castTracks,
+        activeTrackId: castTracks.find((t) => t.streamId === subtitleId)?.trackId ?? null,
+      },
+    [castStream, session.mime, session.startTime, title, subtitle, posterItem, castTracks, subtitleId],
+  );
+  const remote = useCastPlayback(casting, castLoad);
+
   // Subtitles the server cannot deliver (a teletext track, say) must not stop
   // the film: it plays on without them. A forced track is chosen by default, so this is common.
   const refusedSubtitle = session.status === 'error' && session.error?.code === 'SUBTITLE_NOT_DELIVERABLE';
@@ -169,20 +244,41 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
           title: t('Playback failed'),
           detail: errorMessages[session.error?.code] ?? session.error?.message ?? null,
         }
-      : null;
+      : remote?.error && !(stream?.delivery === 'DIRECT_PLAY' && !request.noDirectPlay)
+        ? {
+            title: t('The Chromecast could not play this video'),
+            detail: t('Cast error {{code}}', { code: remote.error.code }),
+          }
+        : null;
 
   useEffect(() => {
     if (refusedSubtitle && request.subtitleId) change({ subtitleId: null });
   }, [refusedSubtitle, request.subtitleId, change]);
 
-  // A file the browser turns down in direct play is streamed instead.
+  // A file the player turns down in direct play is streamed instead.
   const onPlayerError = useCallback(() => {
     if (stream?.delivery === 'DIRECT_PLAY' && !request.noDirectPlay) change({ noDirectPlay: true });
   }, [stream?.delivery, request.noDirectPlay, change]);
+  const castFailed = !!remote?.error;
+  useEffect(() => {
+    if (castFailed) onPlayerError();
+  }, [castFailed, onPlayerError]);
+
+  const castControl = useMemo(
+    () => ({
+      status: castState.status,
+      deviceName: castState.deviceName,
+      // A Chromecast reaches the server by the address this page uses: not one on this computer.
+      unreachable: casting && !reachableFromCast(serverUrl('/')) ? serverUrl('/') : null,
+      onCast: () => requestCastSession().catch(() => {}),
+      onStop: endCastSession,
+    }),
+    [castState, casting],
+  );
 
   return (
     <VideoPlayer
-      src={stream?.url ?? null}
+      src={(!casting && !session.cast && stream?.url) || null}
       startTime={session.startTime}
       mimeType={session.mime}
       textTrack={textTrack}
@@ -201,6 +297,8 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
       durationHintMs={version.durationMs ?? item.durationMs}
       markers={stream?.markers}
       previewThumbnails={file.previewThumbnails}
+      remote={remote}
+      cast={castControl}
       chapters={item.chapters?.nodes}
     />
   );

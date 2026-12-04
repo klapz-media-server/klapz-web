@@ -60,7 +60,7 @@ export function canDecodeAudio(codec) {
 }
 
 /** HDR transfers, as `MediaStream.video.color.transfer` names them and as Media Capabilities does. */
-const HDR_TRANSFERS = { smpte2084: 'pq', 'arib-std-b67': 'hlg' };
+export const HDR_TRANSFERS = { smpte2084: 'pq', 'arib-std-b67': 'hlg' };
 
 // HDR is never 8-bit: what a copy of HDR video asks of the decoder is its 10-bit profile.
 const HDR_VIDEO_CODECS = {

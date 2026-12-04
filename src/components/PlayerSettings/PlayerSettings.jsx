@@ -78,9 +78,10 @@ export default function PlayerSettings({
   const tabs = [
     { id: 'tracks', label: t('Audio & subtitles') },
     { id: 'quality', label: t('Quality') },
-    { id: 'speed', label: t('Speed') },
+    // A player whose speed cannot be set (a Chromecast) has no speed tab.
+    onRate && { id: 'speed', label: t('Speed') },
     { id: 'info', label: t('Info') },
-  ];
+  ].filter(Boolean);
 
   const speedOptions = SPEEDS.map((speed) => ({
     key: String(speed),

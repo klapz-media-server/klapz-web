@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { START_STREAM, STOP_STREAM } from '../graphql/mutations';
 import { serverUrl } from '../servers/serverStore';
+import { castReceiver } from '../cast/castProfile';
 import { canDecodeAudio, canDecodeVideo, copiesHdr, directPlayMime } from '../utils/capabilities';
 import { sendBeacon } from '../utils/gqlBeacon';
 import { copyableVideoCodecs, manifestMime } from '../utils/streamProtocol';
@@ -20,35 +21,61 @@ const CLIENT_IDENTIFIER = (() => {
 
 let counter = 0;
 
-const SUBTITLE_FORMATS = ['WEBVTT', 'ASS', 'TTML'];
+/** This browser, as `buildStreamInput` asks of a player. */
+const BROWSER = {
+  canDecodeVideo,
+  canDecodeAudio,
+  directPlayMime,
+  protocol: (asked) => (asked === 'HLS' ? 'HLS' : 'DASH'),
+  // Shaka draws all three: an ASS subtitle stays ASS, any other text comes as WebVTT, and
+  // pictures (PGS, DVD, DVB) come as TTML, drawn over the video rather than burned in.
+  subtitleFormats: ['WEBVTT', 'ASS', 'TTML'],
+  burnsSubtitle: () => false,
+  encodeCap: () => null,
+  copiesHdr,
+  // Browsers are not asked about Dolby Vision: a copy shows its base layer.
+  dolbyVisionProfiles: () => [],
+};
+
+/** Who plays the stream: this browser, or the Chromecast whose capabilities `request.cast` holds. */
+export function receiverFor(request) {
+  return request?.cast ? castReceiver(request.cast) : BROWSER;
+}
 
 /**
- * The startStream input for a request, and what the browser will play.
+ * The startStream input for a request, and what the player will play.
  *
- * `request` is `{ audioId, subtitleId, quality, noDirectPlay, positionMs, protocol }`, where
+ * `request` is `{ audioId, subtitleId, quality, noDirectPlay, positionMs, protocol, cast }`, where
  * `quality` is 'original' (copy the video when possible), 'auto' (every quality
  * announced, the player choosing among them) or a video bitrate cap in bits per second,
- * and `protocol` is 'DASH' (the default) or 'HLS'. `hdr`: the file's HDR video may reach the
- * browser as it is (`copiesHdr`).
+ * `protocol` is 'DASH' (the default) or 'HLS', and `cast` the capabilities of the Chromecast the
+ * stream is for (`cast/protocol.js`), null for this browser. `hdr`: the file's HDR video may reach
+ * the player as it is (the receiver's `copiesHdr`).
  */
 export function buildStreamInput({ file, version, request, playbackId, key, hdr = false }) {
+  const receiver = receiverFor(request);
   const streams = file.streams ?? [];
   const audio = streams.find((s) => s.id === request.audioId) ?? streams.find((s) => s.kind === 'AUDIO');
   const subtitle = request.subtitleId ? streams.find((s) => s.id === request.subtitleId) : null;
   const defaultAudio = streams.find((s) => s.kind === 'AUDIO' && s.isDefault) ?? streams.find((s) => s.kind === 'AUDIO');
 
-  // A browser only plays a file's default audio track, and draws none of its subtitles.
+  // A player only plays a file's default audio track, and draws none of its subtitles.
   const mime =
     request.quality === 'original' && !request.noDirectPlay && !subtitle && audio?.id === defaultAudio?.id
-      ? directPlayMime(version, audio?.codec)
+      ? receiver.directPlayMime(version, audio?.codec)
       : null;
 
-  const protocol = request.protocol === 'HLS' ? 'HLS' : 'DASH';
-  const copyable = copyableVideoCodecs(protocol).filter(canDecodeVideo);
+  const protocol = receiver.protocol(request.protocol);
+  const copyable = copyableVideoCodecs(protocol).filter((codec) => receiver.canDecodeVideo(codec, version.width));
+  const copies = copyable.includes(version.videoCodec?.toLowerCase());
+  const burn = !!subtitle && receiver.burnsSubtitle(subtitle);
+  const asked = typeof request.quality === 'number' ? request.quality : null;
+  // A player that cannot take every encode the server would make is sent only those it can.
+  const cap = copies ? null : receiver.encodeCap(version);
 
   return {
     mime,
-    // What Shaka loads the stream's address as: the file's type, or the manifest's.
+    // What the player loads the stream's address as: the file's type, or the manifest's.
     loadMime: mime ?? manifestMime(protocol),
     input: {
       file: file.id,
@@ -56,31 +83,28 @@ export function buildStreamInput({ file, version, request, playbackId, key, hdr 
       protocol,
       audioTrack: audio?.id ?? null,
       subtitleTrack: subtitle?.id ?? null,
-      subtitles: subtitle ? 'TEXT' : 'NONE',
-      // Shaka draws all three: an ASS subtitle stays ASS, any other text comes as WebVTT, and
-      // pictures (PGS, DVD, DVB) come as TTML, drawn over the video rather than burned in.
-      subtitleFormats: SUBTITLE_FORMATS,
+      subtitles: subtitle ? (burn ? 'BURN' : 'TEXT') : 'NONE',
+      subtitleFormats: receiver.subtitleFormats,
       subtitleScale: 1,
-      maxVideoBitrate: typeof request.quality === 'number' ? request.quality : null,
-      convertAudio: !!audio && !canDecodeAudio(audio.codec),
-      // Sent as they are when the browser decodes them (HEVC in Chrome with a hardware decoder)
+      maxVideoBitrate: cap && asked ? Math.min(cap, asked) : (cap ?? asked),
+      convertAudio: !!audio && !receiver.canDecodeAudio(audio.codec),
+      // Sent as they are when the player decodes them (HEVC in Chrome with a hardware decoder)
       // and the protocol carries them.
       videoCodecs: copyable,
       // Left false, the server tone-maps HDR video to SDR, which it never copies.
       hdr,
+      // A copy of Dolby Vision in one of these keeps it; in another, only its base layer is shown.
+      dolbyVisionProfiles: receiver.dolbyVisionProfiles(version),
       // Adaptive on the client's side, as a browser player does it: the manifest lists the
-      // copy of the video (with its real codec) and every encode, and Shaka chooses by the
-      // link. Video that cannot be copied (a codec the browser cannot decode, or that the
+      // copy of the video (with its real codec) and every encode, and the player chooses by the
+      // link. Video that cannot be copied (a codec the player cannot decode, or that the
       // protocol does not carry) goes the same way: the player plays the encodes.
-      quality:
-        request.quality === 'auto' || !copyable.includes(version.videoCodec?.toLowerCase())
-          ? 'CLIENT_ADAPTIVE'
-          : 'FIXED',
+      quality: request.quality === 'auto' || !copies ? 'CLIENT_ADAPTIVE' : 'FIXED',
       positionMs: Math.max(0, Math.round(request.positionMs ?? 0)),
       key,
       playbackId,
       clientIdentifier: CLIENT_IDENTIFIER,
-      clientProduct: 'Klapz Web',
+      clientProduct: request.cast ? 'Klapz Web (Chromecast)' : 'Klapz Web',
     },
     subtitle,
   };
@@ -109,7 +133,7 @@ export function useStreamSession({ file, version, request, playbackId }) {
     // Sent on the next tick: an effect torn down at once (React's double mount in development,
     // a request changed twice in a row) never reaches the server.
     const timer = setTimeout(async () => {
-      const hdr = await copiesHdr(file, version);
+      const hdr = await receiverFor(request).copiesHdr(file, version);
       if (cancelled) return;
       const { input, loadMime, subtitle } = buildStreamInput({ file, version, request, playbackId, key, hdr });
       client
@@ -142,6 +166,8 @@ export function useStreamSession({ file, version, request, playbackId }) {
             input,
             subtitle,
             startTime: input.positionMs / 1000,
+            // The Chromecast profile the stream was made for, null for this browser.
+            cast: request.cast ?? null,
           });
         })
         .catch((e) => {

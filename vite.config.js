@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import artworkPlugin from './server/artworkPlugin.js';
@@ -12,6 +13,15 @@ export default defineConfig(({ mode }) => {
     css: {
       modules: {
         localsConvention: 'camelCaseOnly',
+      },
+    },
+    build: {
+      rolldownOptions: {
+        // The app, and the page a Chromecast opens when the app casts to it (src/receiver).
+        input: {
+          main: fileURLToPath(new URL('./index.html', import.meta.url)),
+          receiver: fileURLToPath(new URL('./receiver.html', import.meta.url)),
+        },
       },
     },
     server: { port: 5180, strictPort: true },
