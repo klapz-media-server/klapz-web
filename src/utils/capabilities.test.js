@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copiesHdr } from './capabilities';
 
+const version = { videoCodec: 'hevc', width: 3840, height: 2160, bitrate: 40_000_000, frameRate: 23.976 };
+const fileWith = (video) => ({ streams: [{ kind: 'AUDIO' }, { kind: 'VIDEO', video }] });
+const pq = fileWith({ color: { transfer: 'smpte2084' } });
+
 function browser({ userAgent = 'Mozilla/5.0 Chrome/131.0', supported = true } = {}) {
   const decodingInfo = vi.fn().mockResolvedValue({ supported });
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
@@ -13,36 +17,64 @@ afterEach(() => {
   delete navigator.mediaCapabilities;
 });
 
+// Answers are cached per codec, transfer and size: each test asks a size of its own.
 describe('copiesHdr', () => {
-  it('asks for the 10-bit profile as PQ at the picture size', async () => {
+  it('asks for the source at 10 bits with its transfer and HDR10 metadata', async () => {
     const decodingInfo = browser();
-    expect(await copiesHdr('hevc', { width: 1920, height: 802, bitrate: 8731762 })).toBe(true);
-    expect(decodingInfo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        video: expect.objectContaining({
-          contentType: 'video/mp4; codecs="hvc1.2.4.L153.90"',
-          width: 1920,
-          height: 802,
-          transferFunction: 'pq',
-        }),
-      }),
-    );
+    expect(await copiesHdr(pq, version)).toBe(true);
+    expect(decodingInfo).toHaveBeenCalledWith({
+      type: 'media-source',
+      video: {
+        contentType: 'video/mp4; codecs="hvc1.2.4.L153.90"',
+        width: 3840,
+        height: 2160,
+        bitrate: 40_000_000,
+        framerate: 23.976,
+        transferFunction: 'pq',
+        colorGamut: 'rec2020',
+        hdrMetadataType: 'smpteSt2086',
+      },
+    });
+  });
+
+  it('names HLG as Media Capabilities does', async () => {
+    const decodingInfo = browser();
+    await copiesHdr(fileWith({ color: { transfer: 'arib-std-b67' } }), { ...version, width: 1920, height: 1080 });
+    expect(decodingInfo.mock.calls[0][0].video).toMatchObject({ transferFunction: 'hlg' });
+    expect(decodingInfo.mock.calls[0][0].video).not.toHaveProperty('hdrMetadataType');
   });
 
   it('follows what the browser decodes', async () => {
     browser({ supported: false });
-    expect(await copiesHdr('av1', { width: 3840, height: 1600 })).toBe(false);
+    expect(await copiesHdr(pq, { ...version, videoCodec: 'av1', width: 3840, height: 1600 })).toBe(false);
   });
 
   it('never copies to Firefox, which does not tone-map', async () => {
     const decodingInfo = browser({ userAgent: 'Mozilla/5.0 Gecko/20100101 Firefox/133.0' });
-    expect(await copiesHdr('hevc', { width: 1280, height: 720 })).toBe(false);
+    expect(await copiesHdr(pq, { ...version, width: 1280, height: 720 })).toBe(false);
     expect(decodingInfo).not.toHaveBeenCalled();
   });
 
-  it('knows no HDR profile of H.264', async () => {
+  it('is false for SDR video, Dolby Vision profiles 5 and 7 and H.264', async () => {
+    const decodingInfo = browser();
+    expect(await copiesHdr(fileWith({ color: { transfer: 'bt709' } }), version)).toBe(false);
+    expect(await copiesHdr(fileWith({ color: { transfer: 'smpte2084' }, dolbyVision: { profile: 5 } }), version)).toBe(false);
+    expect(await copiesHdr(fileWith({ color: { transfer: 'smpte2084' }, dolbyVision: { profile: 7 } }), version)).toBe(false);
+    expect(await copiesHdr(pq, { ...version, videoCodec: 'h264' })).toBe(false);
+    expect(decodingInfo).not.toHaveBeenCalled();
+  });
+
+  it('keeps Dolby Vision profile 8.1, whose base layer is HDR10', async () => {
     browser();
-    expect(await copiesHdr('h264', { width: 1920, height: 1080 })).toBe(false);
+    const dv8 = fileWith({ color: { transfer: 'smpte2084' }, dolbyVision: { profile: 8 } });
+    expect(await copiesHdr(dv8, { ...version, width: 2560, height: 1440 })).toBe(true);
+  });
+
+  it('is false when the browser cannot say', async () => {
+    browser().mockRejectedValue(new TypeError('unknown member'));
+    expect(await copiesHdr(pq, { ...version, videoCodec: 'vp9', width: 1920, height: 800 })).toBe(false);
+    delete navigator.mediaCapabilities;
+    expect(await copiesHdr(pq, { ...version, width: 1024, height: 576 })).toBe(false);
   });
 });
 

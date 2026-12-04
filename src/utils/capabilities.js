@@ -59,6 +59,9 @@ export function canDecodeAudio(codec) {
   return !!id && mseSupports(`audio/mp4; codecs="${id}"`);
 }
 
+/** HDR transfers, as `MediaStream.video.color.transfer` names them and as Media Capabilities does. */
+const HDR_TRANSFERS = { smpte2084: 'pq', 'arib-std-b67': 'hlg' };
+
 // HDR is never 8-bit: what a copy of HDR video asks of the decoder is its 10-bit profile.
 const HDR_VIDEO_CODECS = {
   hevc: 'hvc1.2.4.L153.90',
@@ -70,37 +73,52 @@ const HDR_VIDEO_CODECS = {
 const hdrCache = new Map();
 
 /**
- * Whether HDR video in `codec` may reach this browser as it is (`startStream`'s `hdr`): it
- * decodes the codec's 10-bit profile as PQ, then shows it in HDR on an HDR screen and brings it
- * to SDR itself on another, as Chromium and Safari do. Firefox draws PQ as if it were SDR,
- * washed out: the server tone-maps for it. No API tells whether a browser tone-maps, hence the
- * user agent.
+ * Whether `file`'s HDR video may reach this browser as it is (`startStream`'s `hdr`): it
+ * decodes the codec's 10-bit profile with the source's transfer, then shows it in HDR on an HDR
+ * screen and brings it to SDR itself on another, as Chromium and Safari do. Firefox draws PQ as
+ * if it were SDR, washed out: the server tone-maps for it. No API tells whether a browser
+ * tone-maps, hence the user agent. False for SDR video, for which it means nothing, for Dolby
+ * Vision profiles 5 (no HDR10 base layer for a browser to show) and 7 (an enhancement layer a
+ * browser does not play), and when the browser cannot say: HDR video is then tone-mapped.
  */
-export function copiesHdr(codec, version) {
-  const id = HDR_VIDEO_CODECS[codec?.toLowerCase()];
-  if (!id || /firefox/i.test(navigator.userAgent) || !navigator.mediaCapabilities?.decodingInfo) {
+export function copiesHdr(file, version) {
+  const video = file?.streams?.find((s) => s.kind === 'VIDEO')?.video;
+  const transferFunction = HDR_TRANSFERS[video?.color?.transfer];
+  const id = HDR_VIDEO_CODECS[version?.videoCodec?.toLowerCase()];
+  if (
+    !transferFunction ||
+    !id ||
+    [5, 7].includes(video.dolbyVision?.profile) ||
+    /firefox/i.test(navigator.userAgent) ||
+    !navigator.mediaCapabilities?.decodingInfo
+  ) {
     return Promise.resolve(false);
   }
-  const width = version?.width || 1920;
-  const height = version?.height || 1080;
-  const key = `${id} ${width}x${height}`;
+  const width = version.width || 1920;
+  const height = version.height || 1080;
+  const key = `${id} ${transferFunction} ${width}x${height}`;
   if (!hdrCache.has(key)) {
-    const query = navigator.mediaCapabilities
-      .decodingInfo({
+    let query;
+    try {
+      query = navigator.mediaCapabilities.decodingInfo({
         type: 'media-source',
         video: {
           contentType: `video/mp4; codecs="${id}"`,
           width,
           height,
-          bitrate: version?.bitrate || 10_000_000,
-          framerate: 24,
-          transferFunction: 'pq',
+          bitrate: version.bitrate || 10_000_000,
+          framerate: version.frameRate || 24,
+          transferFunction,
           colorGamut: 'rec2020',
+          // HDR10's static metadata; HLG has none.
+          ...(transferFunction === 'pq' && { hdrMetadataType: 'smpteSt2086' }),
         },
-      })
-      .then((info) => !!info.supported)
-      .catch(() => false);
-    hdrCache.set(key, query);
+      });
+    } catch (e) {
+      query = Promise.reject(e);
+    }
+    // A browser without Media Capabilities' HDR members rejects them: tone-mapped.
+    hdrCache.set(key, Promise.resolve(query).then((info) => !!info?.supported, () => false));
   }
   return hdrCache.get(key);
 }

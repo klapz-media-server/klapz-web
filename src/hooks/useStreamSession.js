@@ -28,8 +28,8 @@ const SUBTITLE_FORMATS = ['WEBVTT', 'ASS', 'TTML'];
  * `request` is `{ audioId, subtitleId, quality, noDirectPlay, positionMs, protocol }`, where
  * `quality` is 'original' (copy the video when possible), 'auto' (every quality
  * announced, the player choosing among them) or a video bitrate cap in bits per second,
- * and `protocol` is 'DASH' (the default) or 'HLS'. `hdr`: HDR video may reach the browser as it
- * is (`copiesHdr`).
+ * and `protocol` is 'DASH' (the default) or 'HLS'. `hdr`: the file's HDR video may reach the
+ * browser as it is (`copiesHdr`).
  */
 export function buildStreamInput({ file, version, request, playbackId, key, hdr = false }) {
   const streams = file.streams ?? [];
@@ -109,7 +109,7 @@ export function useStreamSession({ file, version, request, playbackId }) {
     // Sent on the next tick: an effect torn down at once (React's double mount in development,
     // a request changed twice in a row) never reaches the server.
     const timer = setTimeout(async () => {
-      const hdr = await copiesHdr(version.videoCodec, version);
+      const hdr = await copiesHdr(file, version);
       if (cancelled) return;
       const { input, loadMime, subtitle } = buildStreamInput({ file, version, request, playbackId, key, hdr });
       client
