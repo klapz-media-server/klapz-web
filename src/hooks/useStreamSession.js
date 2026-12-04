@@ -104,44 +104,49 @@ export function useStreamSession({ file, version, request, playbackId }) {
     const stop = (session) =>
       client.mutate({ mutation: STOP_STREAM, variables: { input: { session: session.id } } }).catch(() => {});
 
-    client
-      .mutate({ mutation: START_STREAM, variables: { input } })
-      .then(({ data }) => {
-        const payload = data?.startStream;
-        const error = payload?.userErrors?.[0];
-        if (cancelled) {
-          if (payload?.session) stop(payload.session);
-          return;
-        }
-        if (error || !payload?.stream) {
-          setState({ status: 'error', error: error ?? { code: 'UNKNOWN' } });
-          return;
-        }
-        started = payload.session;
-        sessionRef.current = payload.session;
-        setState({
-          status: 'ready',
-          // The server hands out paths (`/streams/…?token=…`): on the chosen server.
-          stream: {
-            ...payload.stream,
-            url: serverUrl(payload.stream.url),
-            subtitlesUrl: serverUrl(payload.stream.subtitlesUrl),
-            subtitleFiles: (payload.stream.subtitleFiles ?? []).map((f) => ({ ...f, url: serverUrl(f.url) })),
-            markers: payload.stream.markers?.nodes ?? [],
-          },
-          session: payload.session,
-          mime: loadMime,
-          input,
-          subtitle,
-          startTime: input.positionMs / 1000,
+    // Sent on the next tick: an effect torn down at once (React's double mount in development,
+    // a request changed twice in a row) never reaches the server.
+    const timer = setTimeout(() => {
+      client
+        .mutate({ mutation: START_STREAM, variables: { input } })
+        .then(({ data }) => {
+          const payload = data?.startStream;
+          const error = payload?.userErrors?.[0];
+          if (cancelled) {
+            if (payload?.session) stop(payload.session);
+            return;
+          }
+          if (error || !payload?.stream) {
+            setState({ status: 'error', error: error ?? { code: 'UNKNOWN' } });
+            return;
+          }
+          started = payload.session;
+          sessionRef.current = payload.session;
+          setState({
+            status: 'ready',
+            // The server hands out paths (`/streams/…?token=…`): on the chosen server.
+            stream: {
+              ...payload.stream,
+              url: serverUrl(payload.stream.url),
+              subtitlesUrl: serverUrl(payload.stream.subtitlesUrl),
+              subtitleFiles: (payload.stream.subtitleFiles ?? []).map((f) => ({ ...f, url: serverUrl(f.url) })),
+              markers: payload.stream.markers?.nodes ?? [],
+            },
+            session: payload.session,
+            mime: loadMime,
+            input,
+            subtitle,
+            startTime: input.positionMs / 1000,
+          });
+        })
+        .catch((e) => {
+          if (!cancelled) setState({ status: 'error', error: { code: 'NETWORK', message: e.message } });
         });
-      })
-      .catch((e) => {
-        if (!cancelled) setState({ status: 'error', error: { code: 'NETWORK', message: e.message } });
-      });
+    });
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       if (started) {
         stop(started);
         if (sessionRef.current === started) sessionRef.current = null;
