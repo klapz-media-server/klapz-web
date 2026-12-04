@@ -201,6 +201,7 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
       durationHintMs={version.durationMs ?? item.durationMs}
       markers={stream?.markers}
       previewThumbnails={file.previewThumbnails}
+      chapters={item.chapters?.nodes}
     />
   );
 }
