@@ -53,7 +53,7 @@ function withPlayerQualities(trackOptions, shakaOptions, shakaState) {
  *   caller (server tracks); Shaka's own tracks are listed when left out.
  * - `preparing`: the caller is (re)starting the stream; `error`: it failed.
  * - `onPlaybackState({ state, positionMs, durationMs })`: on play / pause /
- *   buffering and every 10 s; `positionRef` holds the current time.
+ *   buffering and every 10 s, paused included; `positionRef` holds the current time.
  * - `markers`: the stream's intros and credits (`stream.markers`), offered to
  *   skip while they play.
  * - `chapters`: the item's chapters (`item.chapters.nodes`), dividing the seek bar.
@@ -142,7 +142,8 @@ export default function VideoPlayer({
   useEffect(() => {
     if (!media.started) return undefined;
     reportRef.current?.(snapshotRef.current);
-    if (playbackState !== 'PLAYING') return undefined;
+    // Paused too: a report is the session's sign of life, and the server ends one that
+    // gives none for five minutes.
     const timer = setInterval(() => reportRef.current?.(snapshotRef.current), REPORT_INTERVAL);
     return () => clearInterval(timer);
   }, [playbackState, media.started]);
