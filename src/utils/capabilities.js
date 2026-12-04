@@ -54,6 +54,52 @@ export function canDecodeAudio(codec) {
   return !!id && mseSupports(`audio/mp4; codecs="${id}"`);
 }
 
+// HDR is never 8-bit: what a copy of HDR video asks of the decoder is its 10-bit profile.
+const HDR_VIDEO_CODECS = {
+  hevc: 'hvc1.2.4.L153.90',
+  h265: 'hvc1.2.4.L153.90',
+  vp9: 'vp09.02.51.10',
+  av1: 'av01.0.13M.10',
+};
+
+const hdrCache = new Map();
+
+/**
+ * Whether HDR video in `codec` may reach this browser as it is (`startStream`'s `hdr`): it
+ * decodes the codec's 10-bit profile as PQ, then shows it in HDR on an HDR screen and brings it
+ * to SDR itself on another, as Chromium and Safari do. Firefox draws PQ as if it were SDR,
+ * washed out: the server tone-maps for it. No API tells whether a browser tone-maps, hence the
+ * user agent.
+ */
+export function copiesHdr(codec, version) {
+  const id = HDR_VIDEO_CODECS[codec?.toLowerCase()];
+  if (!id || /firefox/i.test(navigator.userAgent) || !navigator.mediaCapabilities?.decodingInfo) {
+    return Promise.resolve(false);
+  }
+  const width = version?.width || 1920;
+  const height = version?.height || 1080;
+  const key = `${id} ${width}x${height}`;
+  if (!hdrCache.has(key)) {
+    const query = navigator.mediaCapabilities
+      .decodingInfo({
+        type: 'media-source',
+        video: {
+          contentType: `video/mp4; codecs="${id}"`,
+          width,
+          height,
+          bitrate: version?.bitrate || 10_000_000,
+          framerate: 24,
+          transferFunction: 'pq',
+          colorGamut: 'rec2020',
+        },
+      })
+      .then((info) => !!info.supported)
+      .catch(() => false);
+    hdrCache.set(key, query);
+  }
+  return hdrCache.get(key);
+}
+
 /** The MIME type to play the original file with, or null when it cannot be played as is. */
 export function directPlayMime(version, audioCodec) {
   const mime = NATIVE_CONTAINERS[version?.container?.toLowerCase()];
