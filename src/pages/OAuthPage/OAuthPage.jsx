@@ -27,6 +27,18 @@ export function authorizationRequest(params) {
 }
 
 /**
+ * Where the answer to a client leads: the address to send the browser to, or why the page
+ * stays. MCP not enabled for the user (`disabled`) stops here too, with the way back to the
+ * client, which is then told the access was denied.
+ */
+export function answerOutcome(payload) {
+  const refusal = payload?.userErrors?.[0];
+  if (refusal?.code === 'EXTENSION_DISABLED') return { disabled: true, redirectTo: payload.redirectTo ?? null };
+  if (payload?.redirectTo) return { redirectTo: payload.redirectTo };
+  return { failure: refusal?.message ?? null };
+}
+
+/**
  * The page a client's sign-in opens: this server's own `/oauth/authorize` sends the browser
  * here, so the app talks to the server that served it, whichever one it was set to.
  */
@@ -51,6 +63,7 @@ function Consent({ request }) {
   const [approve, approving] = useMutation(APPROVE_MCP_CLIENT);
   const [decline, declining] = useMutation(DECLINE_MCP_CLIENT);
   const [failure, setFailure] = useState(null);
+  const [disabled, setDisabled] = useState(null);
 
   if (loading) return <Spinner />;
   const client = data?.mcpClient;
@@ -70,13 +83,35 @@ function Consent({ request }) {
     setFailure(null);
     try {
       const { data: answered } = await mutate({ variables: { input: request } });
-      const target = answered?.[field]?.redirectTo;
-      if (target) window.location.assign(target);
-      else setFailure(answered?.[field]?.userErrors?.[0]?.message ?? t('The request was refused.'));
+      const outcome = answerOutcome(answered?.[field]);
+      if (outcome.disabled) setDisabled(outcome);
+      else if (outcome.redirectTo) window.location.assign(outcome.redirectTo);
+      else setFailure(outcome.failure ?? t('The request was refused.'));
     } catch (err) {
       setFailure(err.message);
     }
   };
+
+  if (disabled) {
+    return (
+      <>
+        <span className={own.badge}>
+          <Icon name="lock" size={28} />
+        </span>
+        <h1 className={styles.title}>{t('MCP is not enabled for your account')}</h1>
+        <p className={styles.lead}>
+          {t('An owner of the server has not enabled MCP for your account, so this application cannot be approved.')}
+        </p>
+        {disabled.redirectTo && (
+          <div className={own.actions}>
+            <Button variant="accent" onClick={() => window.location.assign(disabled.redirectTo)}>
+              {t('Back to {{name}}', { name: client.name })}
+            </Button>
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <>

@@ -595,6 +595,10 @@ export const ADMIN_USERS = gql`
             }
             devices {
               deviceId
+              deviceName
+              client
+              createdAt
+              lastUsedAt
             }
           }
         }
@@ -732,7 +736,9 @@ export const VIEWER = gql`
               deviceName
               client
               clientVersion
+              createdAt
               signedInAt
+              lastUsedAt
             }
           }
         }
