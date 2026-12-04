@@ -430,10 +430,33 @@ export const DISABLE_MCP = gql`
   }
 `;
 
-/** Revokes an MCP client the user approved: its tokens open nothing more. */
+/** Revokes one of a user's MCP clients, a personal token or an OAuth grant: it opens nothing more. */
 export const REVOKE_MCP_CLIENT = gql`
   mutation RevokeMcpClient($userId: ID!, $deviceId: String!) {
     forgetExtensionDevice(userId: $userId, extension: MCP, deviceId: $deviceId)
+  }
+`;
+
+/** A personal token for one of the caller's MCP clients: `token` comes back this once only. */
+export const CREATE_MCP_TOKEN = gql`
+  mutation CreateMcpToken($input: CreateMcpTokenInput!) {
+    createMcpToken(input: $input) {
+      token
+      device {
+        deviceId
+        deviceName
+        client
+        clientVersion
+        createdAt
+        signedInAt
+        lastUsedAt
+      }
+      userErrors {
+        field
+        message
+        code
+      }
+    }
   }
 `;
 

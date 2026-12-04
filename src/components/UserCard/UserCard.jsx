@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import {
   ACTIVATE_USER,
   CONNECT_JELLYFIN,
+  CONNECT_MCP,
   CONNECT_PLEX,
   DEACTIVATE_USER,
   DISABLE_JELLYFIN,
+  DISABLE_MCP,
   DISABLE_PLEX,
   REMOVE_LIBRARY_PERMISSION,
   SET_LIBRARY_PERMISSION,
@@ -16,6 +18,7 @@ import { ADMIN_USERS, VIEWER } from '../../graphql/queries';
 import { formatDate } from '../../utils/format';
 import Button from '../Button/Button';
 import Icon from '../Icon/Icon';
+import { McpClients, mcpOf } from '../McpSettings/McpSettings';
 import SegmentedControl from '../SegmentedControl/SegmentedControl';
 import UserPasswordDialog from '../UserPasswordDialog/UserPasswordDialog';
 import styles from './UserCard.module.css';
@@ -23,6 +26,7 @@ import styles from './UserCard.module.css';
 const refetch = { refetchQueries: [{ query: ADMIN_USERS }], awaitRefetchQueries: true };
 // Changing one's own role or state changes what the app may show: who is asking is asked again.
 const refetchWithViewer = { refetchQueries: [{ query: ADMIN_USERS }, { query: VIEWER }], awaitRefetchQueries: true };
+const refetchUsers = [{ query: ADMIN_USERS }];
 
 export function plexOf(user) {
   return user.extensions.nodes.find((e) => e.extension === 'PLEX') ?? null;
@@ -30,8 +34,8 @@ export function plexOf(user) {
 
 /**
  * One user in the administration: username and e-mail, its role on the server, access to
- * each library (none / viewer / admin), Plex access, deletion. The built-in `admin` stays
- * an active owner: what would change that is offered disabled.
+ * each library (none / viewer / admin), Jellyfin, MCP and Plex access, deletion. The
+ * built-in `admin` stays an active owner: what would change that is offered disabled.
  */
 export default function UserCard({ user, self = false, libraries, onDelete, onError, defaultOpen = false }) {
   const { t } = useTranslation();
@@ -50,6 +54,8 @@ export default function UserCard({ user, self = false, libraries, onDelete, onEr
   const [disablePlex, disabling] = useMutation(DISABLE_PLEX, refetch);
   const [connectJellyfin, connectingJellyfin] = useMutation(CONNECT_JELLYFIN, refetch);
   const [disableJellyfin, disablingJellyfin] = useMutation(DISABLE_JELLYFIN, refetch);
+  const [connectMcp, connectingMcp] = useMutation(CONNECT_MCP, refetch);
+  const [disableMcp, disablingMcp] = useMutation(DISABLE_MCP, refetch);
   const [activate, activating] = useMutation(ACTIVATE_USER, refetchWithViewer);
   const [deactivate, deactivating] = useMutation(DEACTIVATE_USER, refetchWithViewer);
   const [setRole, settingRole] = useMutation(SET_USER_ROLE, refetchWithViewer);
@@ -75,6 +81,9 @@ export default function UserCard({ user, self = false, libraries, onDelete, onEr
   const jellyfin = user.extensions.nodes.find((e) => e.extension === 'JELLYFIN') ?? null;
   const jellyfinEnabled = !!jellyfin?.enabled;
   const jellyfinDevices = jellyfin?.devices?.length ?? 0;
+  const mcp = mcpOf(user);
+  const mcpEnabled = !!mcp?.enabled;
+  const mcpDevices = mcp?.devices ?? [];
 
   const roleOptions = [
     { value: null, label: t('No access') },
@@ -159,6 +168,10 @@ export default function UserCard({ user, self = false, libraries, onDelete, onEr
         <span className={styles.plexChip} data-on={jellyfinEnabled || undefined}>
           <span className={styles.dot} />
           {jellyfinEnabled ? t('Jellyfin · on') : t('Jellyfin · off')}
+        </span>
+        <span className={styles.plexChip} data-on={mcpEnabled || undefined}>
+          <span className={styles.dot} />
+          {mcpEnabled ? t('MCP · on') : t('MCP · off')}
         </span>
         <button
           type="button"
@@ -306,6 +319,41 @@ export default function UserCard({ user, self = false, libraries, onDelete, onEr
                   onClick={() => connectJellyfin({ variables: { userId: user.id } }).catch(onError)}
                 >
                   {t('Enable Jellyfin')}
+                </Button>
+              )}
+            </div>
+          </section>
+
+          <section className={styles.section}>
+            <h3 className={styles.sectionTitle}>{t('MCP access')}</h3>
+            <p className={styles.note}>
+              {mcpEnabled
+                ? t('Enabled: this user can connect AI assistants. {{count}} client connected.', { count: mcpDevices.length })
+                : t('Off. The user cannot connect AI assistants until an owner enables it.')}
+            </p>
+            {mcpDevices.length > 0 && (
+              <div className={styles.clients}>
+                <McpClients userId={user.id} devices={mcpDevices} refetchQueries={refetchUsers} onError={onError} />
+              </div>
+            )}
+            <div className={styles.row}>
+              {mcpEnabled ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  loading={disablingMcp.loading}
+                  onClick={() => disableMcp({ variables: { userId: user.id } }).catch(onError)}
+                >
+                  {t('Disable MCP')}
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="accent"
+                  loading={connectingMcp.loading}
+                  onClick={() => connectMcp({ variables: { userId: user.id } }).catch(onError)}
+                >
+                  {t('Enable MCP')}
                 </Button>
               )}
             </div>

@@ -121,10 +121,19 @@ Code: `hooks/useStreamSession.js` (startStream / stopStream), `hooks/useServerTr
   sign in with, the apps signed in (`UserExtension.devices`) each with **Sign out** (`forgetExtensionDevice`), and
   **Disable Jellyfin**, which signs every app out. Without a password, the page says so and points to the account
   settings. Plex stays enabled by an owner only.
+- **`/settings/mcp`** (`components/McpSettings`): AI assistants use the official GraphQL API as the user, through the
+  Model Context Protocol on `<server>/mcp`, once an owner has enabled MCP for them (until then the page says so). The
+  user names a client and creates its personal token (`createMcpToken`), shown only once with what to paste: the
+  address, a `claude mcp add … --header "Authorization: Bearer …"` command and a JSON configuration. The connected
+  clients (`UserExtension.devices`: the tokens, and the applications approved through OAuth) show when they were
+  created and last used, each with **Revoke** (`forgetExtensionDevice`). A client that signs in through OAuth (Claude on
+  the web) takes the address alone and asks on `/oauth/authorize` (`pages/OAuthPage`), which refuses, with a way back
+  to the client, while MCP is not enabled.
 - **Password** (`/settings/account`, `components/PasswordSettings`): set one, or change it with the current one
   (`setPassword`). In `/admin`, an owner sets or resets a user's password (`components/UserPasswordDialog`, with a
   generator): what a user created without one needs to sign in here and in Jellyfin apps. Each user card also shows
-  and switches Jellyfin access.
+  and switches Jellyfin access, and MCP access, which only owners switch: switching it off revokes every MCP client
+  of the user, and each one can be revoked from the card too.
 - **`/settings/preferences`**: interface language.
 - **`/admin`** (`OWNER` role): the libraries (see *Managing libraries*); create a user (username, optional e-mail), activate / deactivate them (pending ones first),
   delete them, grant or remove the owner role, their access to each library (none, reader, admin, or all at once),
