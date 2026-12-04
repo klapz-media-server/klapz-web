@@ -1,10 +1,14 @@
+import { HDR_TRANSFERS } from '../utils/capabilities';
+
 /**
  * What a Chromecast is sent, from what its receiver says it decodes (`cast/protocol.js`).
  *
  * The file goes as it is (direct play) when the device reads its container and codecs; otherwise
  * DASH, the video copied when the device decodes it at the file's size, encoded in H.264 otherwise,
  * the audio in AAC. A DASH manifest's encodes are listed beside the copy, and the receiver's player
- * drops a quality it cannot decode, as a browser does.
+ * drops a quality it cannot decode, as a browser does. HDR video is copied as it is when the TV
+ * behind the device displays its HDR, and Dolby Vision keeps its own when the device decodes its
+ * profile; otherwise the server tone-maps it to SDR.
  */
 
 /** Containers the receiver's <video> reads, and the type it is told for each. */
@@ -41,6 +45,8 @@ export function castReceiver(capabilities) {
   const canDecodeVideo = (codec, width) =>
     width > UHD_WIDTH ? has(capabilities.videoUhd, codec) : has(capabilities.video, codec);
   const canDecodeAudio = (codec) => has(capabilities.audio, codec);
+  const dolbyVisionProfiles = (version) =>
+    (version?.width > UHD_WIDTH ? capabilities.dolbyVisionUhd : capabilities.dolbyVision) ?? [];
   return {
     canDecodeVideo,
     canDecodeAudio,
@@ -54,6 +60,22 @@ export function castReceiver(capabilities) {
     protocol: () => 'DASH',
     subtitleFormats: ['WEBVTT'],
     burnsSubtitle: (track) => isPictureSubtitle(track?.codec),
+    dolbyVisionProfiles,
+    /**
+     * Whether `file`'s HDR video may reach the device as it is (`startStream`'s `hdr`): it decodes
+     * its Dolby Vision profile, or the TV displays its transfer in the codec at its size. Dolby
+     * Vision profile 5 has no HDR10 for a device without Dolby Vision to fall back on, and profile
+     * 7 an enhancement layer none plays: tone-mapped then, as in a browser.
+     */
+    copiesHdr(file, version) {
+      const video = file?.streams?.find((s) => s.kind === 'VIDEO')?.video;
+      const profile = video?.dolbyVision?.profile;
+      if (profile != null && dolbyVisionProfiles(version).includes(profile)) return Promise.resolve(true);
+      const transfer = HDR_TRANSFERS[video?.color?.transfer];
+      if (!transfer || [5, 7].includes(profile)) return Promise.resolve(false);
+      const displayed = (version?.width > UHD_WIDTH ? capabilities.hdrUhd : capabilities.hdr)?.[transfer];
+      return Promise.resolve(has(displayed, version?.videoCodec));
+    },
     // Above 1080p, the server adds a 4K encode a device without 4K H.264 could not play.
     encodeCap: (version) => (version?.width > UHD_WIDTH && !has(capabilities.videoUhd, 'h264') ? HD_ENCODE_CAP : null),
   };

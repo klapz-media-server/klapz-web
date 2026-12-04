@@ -51,6 +51,62 @@ describe('castReceiver', () => {
   });
 });
 
+describe('HDR on a Chromecast', () => {
+  /** A Google TV Streamer on a 4K TV showing HDR10 and Dolby Vision, not HLG. */
+  const streamer = {
+    ...DEVICES.av1,
+    hdr: { pq: ['hevc', 'vp9', 'av1'], hlg: [] },
+    hdrUhd: { pq: ['hevc', 'vp9', 'av1'], hlg: [] },
+    dolbyVision: [5, 8],
+    dolbyVisionUhd: [5, 8],
+  };
+  const hdrFile = (transfer, profile) => ({
+    id: 'file',
+    streams: [
+      {
+        id: 'v',
+        kind: 'VIDEO',
+        codec: 'hevc',
+        video: { color: { transfer }, dolbyVision: profile ? { profile } : null },
+      },
+      { id: 'a', kind: 'AUDIO', codec: 'eac3', isDefault: true },
+    ],
+  });
+  const uhd = version('mkv', 'hevc', 'eac3', 3840);
+
+  it('copies HDR the TV displays, and tone-maps the rest', async () => {
+    const receiver = castReceiver(streamer);
+    expect(await receiver.copiesHdr(hdrFile('smpte2084'), uhd)).toBe(true);
+    expect(await receiver.copiesHdr(hdrFile('arib-std-b67'), uhd)).toBe(false);
+    expect(await receiver.copiesHdr(hdrFile('bt709'), uhd)).toBe(false);
+    // A device that reports no HDR (one from before it was asked) is tone-mapped to.
+    expect(await castReceiver(DEVICES.av1).copiesHdr(hdrFile('smpte2084'), uhd)).toBe(false);
+  });
+
+  it('keeps Dolby Vision for a device that decodes its profile', async () => {
+    const receiver = castReceiver(streamer);
+    expect(receiver.dolbyVisionProfiles(uhd)).toEqual([5, 8]);
+    expect(await receiver.copiesHdr(hdrFile(null, 5), uhd)).toBe(true);
+    // Without Dolby Vision, profile 5 has nothing else to show and profile 8 its HDR10.
+    const hdr10Only = castReceiver({ ...streamer, dolbyVision: [], dolbyVisionUhd: [] });
+    expect(await hdr10Only.copiesHdr(hdrFile(null, 5), uhd)).toBe(false);
+    expect(await hdr10Only.copiesHdr(hdrFile('smpte2084', 8), uhd)).toBe(true);
+  });
+
+  it('asks the server to keep it', () => {
+    const { input } = buildStreamInput({
+      file: hdrFile('smpte2084', 8),
+      version: uhd,
+      request: { audioId: 'a', quality: 'original', cast: streamer },
+      playbackId: 'p',
+      key: 'k',
+      hdr: true,
+    });
+    expect(input).toMatchObject({ hdr: true, dolbyVisionProfiles: [5, 8], videoCodecs: ['h264', 'hevc', 'vp9', 'av1'] });
+    expect(input.convertAudio).toBe(false);
+  });
+});
+
 describe('buildStreamInput for a Chromecast', () => {
   it('asks for DASH whatever this browser was set to, and for a copy only of what the device decodes', () => {
     const { input } = castInput({ videoCodec: 'hevc', profile: 'h264' });

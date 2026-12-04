@@ -32,6 +32,9 @@ const BROWSER = {
   subtitleFormats: ['WEBVTT', 'ASS', 'TTML'],
   burnsSubtitle: () => false,
   encodeCap: () => null,
+  copiesHdr,
+  // Browsers are not asked about Dolby Vision: a copy shows its base layer.
+  dolbyVisionProfiles: () => [],
 };
 
 /** Who plays the stream: this browser, or the Chromecast whose capabilities `request.cast` holds. */
@@ -47,7 +50,7 @@ export function receiverFor(request) {
  * announced, the player choosing among them) or a video bitrate cap in bits per second,
  * `protocol` is 'DASH' (the default) or 'HLS', and `cast` the capabilities of the Chromecast the
  * stream is for (`cast/protocol.js`), null for this browser. `hdr`: the file's HDR video may reach
- * the browser as it is (`copiesHdr`).
+ * the player as it is (the receiver's `copiesHdr`).
  */
 export function buildStreamInput({ file, version, request, playbackId, key, hdr = false }) {
   const receiver = receiverFor(request);
@@ -90,6 +93,8 @@ export function buildStreamInput({ file, version, request, playbackId, key, hdr 
       videoCodecs: copyable,
       // Left false, the server tone-maps HDR video to SDR, which it never copies.
       hdr,
+      // A copy of Dolby Vision in one of these keeps it; in another, only its base layer is shown.
+      dolbyVisionProfiles: receiver.dolbyVisionProfiles(version),
       // Adaptive on the client's side, as a browser player does it: the manifest lists the
       // copy of the video (with its real codec) and every encode, and the player chooses by the
       // link. Video that cannot be copied (a codec the player cannot decode, or that the
@@ -128,8 +133,7 @@ export function useStreamSession({ file, version, request, playbackId }) {
     // Sent on the next tick: an effect torn down at once (React's double mount in development,
     // a request changed twice in a row) never reaches the server.
     const timer = setTimeout(async () => {
-      // What a Chromecast displays is not asked yet: HDR is tone-mapped for it.
-      const hdr = !request.cast && (await copiesHdr(file, version));
+      const hdr = await receiverFor(request).copiesHdr(file, version);
       if (cancelled) return;
       const { input, loadMime, subtitle } = buildStreamInput({ file, version, request, playbackId, key, hdr });
       client
