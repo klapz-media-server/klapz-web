@@ -168,3 +168,15 @@ button.navLink {
   font-size: 12px;
   font-weight: 800;
 }
+
+/* A long name (a library's) stays on one line. */
+.navLabel {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.navLink svg {
+  flex-shrink: 0;
+}

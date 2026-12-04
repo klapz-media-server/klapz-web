@@ -299,6 +299,7 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
       previewThumbnails={file.previewThumbnails}
       remote={remote}
       cast={castControl}
+      chapters={item.chapters?.nodes}
     />
   );
 }

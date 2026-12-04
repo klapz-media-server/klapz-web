@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { thumbnailUrl } from './SeekBar';
+import { chapterSegments, thumbnailUrl } from './SeekBar';
 
 const THUMBNAILS = { url: '/previews/c5b0fb2bb2e3e561c5b2b74baa00c9fc662c5967', intervalMs: 2000, count: 73 };
 
@@ -19,5 +19,31 @@ describe('thumbnailUrl', () => {
   it('gives nothing for a file without thumbnails', () => {
     expect(thumbnailUrl(null, 12)).toBeNull();
     expect(thumbnailUrl({ ...THUMBNAILS, count: 0 }, 12)).toBeNull();
+  });
+});
+
+describe('chapterSegments', () => {
+  const chapter = (index, startMs) => ({ id: String(index), index, startMs, endMs: startMs + 1, title: null });
+
+  it('cuts the bar at each chapter, in order', () => {
+    const segments = chapterSegments([chapter(2, 50_000), chapter(1, 0), chapter(3, 75_000)], 100);
+    expect(segments.map(({ start, end, chapter }) => [start, end, chapter.index])).toEqual([
+      [0, 0.5, 1],
+      [0.5, 0.75, 2],
+      [0.75, 1, 3],
+    ]);
+  });
+
+  it('keeps a piece before a first chapter that starts late', () => {
+    const segments = chapterSegments([chapter(1, 20_000), chapter(2, 60_000)], 100);
+    expect(segments[0]).toEqual({ start: 0, end: 0.2, chapter: null });
+    expect(segments).toHaveLength(3);
+  });
+
+  it('leaves the bar whole with fewer than two chapters, or none past the end', () => {
+    expect(chapterSegments([], 100)).toEqual([{ start: 0, end: 1, chapter: null }]);
+    expect(chapterSegments([chapter(1, 0)], 100)).toHaveLength(1);
+    expect(chapterSegments([chapter(1, 0), chapter(2, 200_000)], 100)).toHaveLength(1);
+    expect(chapterSegments([chapter(1, 0), chapter(2, 50_000)], 0)).toHaveLength(1);
   });
 });

@@ -91,16 +91,16 @@ export function useMediaState(videoRef) {
   }, [videoRef]);
 
   const seek = useCallback(
-    (time) => {
+    (time, { play = false } = {}) => {
       const v = videoRef.current;
       const end = v && seekableEnd(v);
       if (!Number.isFinite(end)) return;
       // A browser keeps a video that reached its end paused wherever it is sent; going back
-      // into it is asking to watch again.
-      const wasEnded = v.ended;
+      // into it is asking to watch again. `play` resumes a paused one too.
+      const resume = play ? v.paused || v.ended : v.ended;
       v.currentTime = Math.max(0, Math.min(end - 0.1, time));
       setState((s) => ({ ...s, currentTime: v.currentTime, ended: false }));
-      if (wasEnded) v.play().catch(() => {});
+      if (resume) v.play().catch(() => {});
     },
     [videoRef],
   );

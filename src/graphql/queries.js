@@ -25,6 +25,7 @@ export const CONTINUE_WATCHING = gql`
       edges {
         reason
         lastViewedAt
+        previewThumbnailUrl
         node {
           ...CardFields
         }
@@ -400,6 +401,7 @@ export const PLAYER_ITEM = gql`
     width
     height
     bitrate
+    frameRate
     durationMs
     files {
       id
@@ -426,6 +428,14 @@ export const PLAYER_ITEM = gql`
         isDefault
         isForced
         isExternal
+        video {
+          color {
+            transfer
+          }
+          dolbyVision {
+            profile
+          }
+        }
       }
     }
   }
@@ -450,6 +460,15 @@ export const PLAYER_ITEM = gql`
         }
         versions {
           ...PlayerVersion
+        }
+        chapters(first: 500) {
+          nodes {
+            id
+            index
+            startMs
+            endMs
+            title
+          }
         }
       }
       ... on Show {
@@ -490,6 +509,15 @@ export const PLAYER_ITEM = gql`
         }
         versions {
           ...PlayerVersion
+        }
+        chapters(first: 500) {
+          nodes {
+            id
+            index
+            startMs
+            endMs
+            title
+          }
         }
         season {
           id
@@ -831,6 +859,51 @@ export const PLAYBACK_SESSIONS = gql`
   ${CARD_FIELDS}
 `;
 
+/**
+ * What the server is doing in the background right now: the libraries being scanned or whose
+ * files are being read, with how far that reading is, and the work on each file — reading its
+ * headers, measuring its packets, extracting its subtitles, making its seeking thumbnails. The
+ * caller sees what concerns the libraries they administer.
+ */
+export const BACKGROUND_TASKS = gql`
+  query BackgroundTasks {
+    libraries(first: 500) {
+      nodes {
+        id
+        title
+        scanning
+        analysis {
+          fileCount
+          readFileCount
+          completeFileCount
+          reading
+        }
+      }
+    }
+    activities(first: 100) {
+      edges {
+        node {
+          id
+          kind
+          startedAt
+          library {
+            id
+            title
+          }
+          file {
+            id
+            filename
+          }
+          item {
+            ...CardFields
+          }
+        }
+      }
+    }
+  }
+  ${CARD_FIELDS}
+`;
+
 /** Whether a library is being scanned, and how far its files are read; asked again meanwhile. */
 export const LIBRARY_SCAN_STATE = gql`
   query LibraryScanState($id: ID!) {
@@ -889,10 +962,15 @@ export const SERVER_SETTING_FIELDS = `
   value
   defaultValue
   isDefault
+  readOnly
+  environmentVariable
   optional
   choices
   minimum
   maximum
+  decimalMinimum
+  decimalMaximum
+  advanced
   updatedAt
   updatedBy {
     id

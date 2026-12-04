@@ -21,11 +21,6 @@
   font-size: 13px;
 }
 
-.button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .button[data-variant='primary'] {
   background: var(--color-text-primary);
   color: var(--color-wine-deep);
@@ -71,7 +66,25 @@
   background: var(--color-control);
 }
 
+.button:disabled {
+  cursor: not-allowed;
+}
+
+/* Nothing to do: whatever its variant, the button loses its colour and fades. Declared after
+   the variants so it wins over them; a button at work keeps its look. */
+.button:disabled:not([data-loading]) {
+  background: rgba(247, 187, 89, 0.05);
+  color: var(--color-text-faint);
+  box-shadow: inset 0 0 0 1px rgba(247, 187, 89, 0.08);
+}
+
+.button[data-variant='ghost']:disabled:not([data-loading]) {
+  background: none;
+  box-shadow: none;
+}
+
 .button[data-loading] {
+  opacity: 0.75;
   cursor: wait;
 }
 

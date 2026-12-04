@@ -8,13 +8,12 @@ import { LIBRARY_LISTS } from '../LibraryEditor/LibraryEditor';
 import styles from './LibraryDeleteDialog.module.css';
 
 /**
- * Asks an owner to confirm deleting `library`, then deletes it. The library leaves the cache,
- * so no page goes on showing it; `onDeleted` follows a deletion the server accepted.
+ * Deletes a library: `remove(library)` resolves to the reason the server refused it, for a
+ * person, or `null` once deleted. The library leaves the cache, so no page goes on showing it.
  */
-export default function LibraryDeleteDialog({ library, onClose, onDeleted }) {
+export function useLibraryDeletion() {
   const { t } = useTranslation();
-  const [failure, setFailure] = useState(null);
-  const [remove, { loading }] = useMutation(DELETE_LIBRARY, {
+  const [mutate, { loading }] = useMutation(DELETE_LIBRARY, {
     refetchQueries: LIBRARY_LISTS,
     update(cache, { data }) {
       const id = data?.deleteLibrary?.deletedLibraryId;
@@ -23,6 +22,29 @@ export default function LibraryDeleteDialog({ library, onClose, onDeleted }) {
       cache.gc();
     },
   });
+  const remove = async (library) => {
+    try {
+      const { data } = await mutate({ variables: { input: { id: library.id } } });
+      const refusal = data?.deleteLibrary?.userErrors?.[0];
+      if (!refusal) return null;
+      return refusal.code === 'SCANNING'
+        ? t('The library is being scanned. Try again once the scan is over.')
+        : t('This library no longer exists, or you may not change it.');
+    } catch (err) {
+      return /not found/i.test(err.message) ? t('Only an owner of the server deletes a library.') : err.message;
+    }
+  };
+  return { remove, loading };
+}
+
+/**
+ * Asks an owner to confirm deleting `library`, then deletes it. `onDeleted` follows a deletion
+ * the server accepted.
+ */
+export default function LibraryDeleteDialog({ library, onClose, onDeleted }) {
+  const { t } = useTranslation();
+  const [failure, setFailure] = useState(null);
+  const { remove, loading } = useLibraryDeletion();
 
   const close = () => {
     setFailure(null);
@@ -31,22 +53,13 @@ export default function LibraryDeleteDialog({ library, onClose, onDeleted }) {
 
   const confirm = async () => {
     setFailure(null);
-    try {
-      const { data } = await remove({ variables: { input: { id: library.id } } });
-      const refusal = data?.deleteLibrary?.userErrors?.[0];
-      if (refusal) {
-        setFailure(
-          refusal.code === 'SCANNING'
-            ? t('The library is being scanned. Try again once the scan is over.')
-            : t('This library no longer exists, or you may not change it.'),
-        );
-        return;
-      }
-      close();
-      onDeleted?.(library);
-    } catch (err) {
-      setFailure(/not found/i.test(err.message) ? t('Only an owner of the server deletes a library.') : err.message);
+    const refused = await remove(library);
+    if (refused) {
+      setFailure(refused);
+      return;
     }
+    close();
+    onDeleted?.(library);
   };
 
   return (

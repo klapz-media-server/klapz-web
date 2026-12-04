@@ -9,6 +9,7 @@ import styles from './Artwork.module.css';
  *
  * `item` is the item, or a list of items tried in order (a season, then its series).
  * `ratio` is a CSS aspect-ratio (`2 / 3`, `16 / 9`…).
+ * `src` replaces the item's artwork with another picture; the artwork stands in when it fails.
  */
 export default function Artwork({
   item,
@@ -19,8 +20,11 @@ export default function Artwork({
   className,
   placeholderIcon = 'movie',
   eager = false,
+  src: override,
 }) {
-  const src = artworkUrl(item, type, size);
+  const [failedOverride, setFailedOverride] = useState(null);
+  const usesOverride = Boolean(override) && failedOverride !== override;
+  const src = usesOverride ? override : artworkUrl(item, type, size);
   const preview = previewFor(item, type);
   const [state, setState] = useState(src ? 'loading' : 'error');
   const [prevSrc, setPrevSrc] = useState(src);
@@ -63,7 +67,7 @@ export default function Artwork({
           decoding="async"
           draggable={false}
           onLoad={() => setState('loaded')}
-          onError={() => setState('error')}
+          onError={() => (usesOverride ? setFailedOverride(override) : setState('error'))}
         />
       )}
     </div>

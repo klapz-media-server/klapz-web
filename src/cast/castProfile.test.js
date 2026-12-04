@@ -55,10 +55,10 @@ describe('buildStreamInput for a Chromecast', () => {
   it('asks for DASH whatever this browser was set to, and for a copy only of what the device decodes', () => {
     const { input } = castInput({ videoCodec: 'hevc', profile: 'h264' });
     expect(input.protocol).toBe('DASH');
-    expect(input.videoCodecs).toEqual(['h264']);
+    expect(input.videoCodecs).toEqual(['h264', 'vp8']);
     expect(input.quality).toBe('CLIENT_ADAPTIVE');
-    expect(castInput({ videoCodec: 'hevc', profile: 'hevc' }).input.videoCodecs).toEqual(['h264', 'hevc', 'vp9']);
-    expect(castInput({ videoCodec: 'av1', profile: 'av1' }).input.videoCodecs).toEqual(['h264', 'hevc', 'vp9', 'av1']);
+    expect(castInput({ videoCodec: 'hevc', profile: 'hevc' }).input.videoCodecs).toEqual(['h264', 'hevc', 'vp8', 'vp9']);
+    expect(castInput({ videoCodec: 'av1', profile: 'av1' }).input.videoCodecs).toEqual(['h264', 'hevc', 'vp8', 'vp9', 'av1']);
   });
 
   it('copies the video at the original quality when the device decodes it', () => {

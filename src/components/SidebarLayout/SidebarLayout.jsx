@@ -5,9 +5,16 @@ import styles from './SidebarLayout.module.css';
 
 function NavItem({ item, nested = false }) {
   return (
-    <NavLink to={item.to} className={styles.navLink} data-nested={nested || undefined} state={{ keepScroll: true }}>
-      {item.icon && <Icon name={item.icon} size={18} />}
-      {item.label}
+    <NavLink
+      to={item.to}
+      end={item.end}
+      className={styles.navLink}
+      data-nested={nested || undefined}
+      state={{ keepScroll: true }}
+      title={nested ? item.label : undefined}
+    >
+      {item.icon && <Icon name={item.icon} size={nested ? 16 : 18} />}
+      <span className={styles.navLabel}>{item.label}</span>
       {item.badge > 0 && <span className={styles.badge}>{item.badge}</span>}
     </NavLink>
   );
@@ -45,8 +52,8 @@ function NavGroup({ item }) {
 
 /**
  * A page of settings: its title, a menu of its sections on the left (above, on narrow screens),
- * and the current section. `items` are `{ to, icon, label, badge? }`, or `{ icon, label,
- * children }` for an entry unfolding into sections of its own.
+ * and the current section. `items` are `{ to, icon, label, badge?, end? }`, or `{ icon, label,
+ * children }` for an entry unfolding into sections of its own (`end`: only current on `to` itself).
  */
 export default function SidebarLayout({ title, items, children }) {
   return (

@@ -59,6 +59,7 @@ function withPlayerQualities(trackOptions, shakaOptions, shakaState) {
  * - `remote`: while casting, the Chromecast's state and commands (`useCastPlayback`), which
  *   the controls drive instead of the <video>; `cast` `{ status, deviceName, unreachable,
  *   onCast, onStop }` shows the cast button when a device is around.
+ * - `chapters`: the item's chapters (`item.chapters.nodes`), dividing the seek bar.
  */
 export default function VideoPlayer({
   src,
@@ -82,6 +83,7 @@ export default function VideoPlayer({
   previewThumbnails,
   remote = null,
   cast = null,
+  chapters,
 }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
@@ -277,10 +279,11 @@ export default function VideoPlayer({
     const shown = Math.min(img.clientWidth, img.clientHeight * (img.naturalWidth / img.naturalHeight));
     img.toggleAttribute('data-upscaled', shown > img.naturalWidth * 2);
   };
-  // A drag that ends in a seek keeps its picture up until the video gets there.
+  // A drag that ends in a seek keeps its picture up until the video gets there. Seeking from
+  // the bar plays a paused video from there.
   const seekFromBar = (seconds) => {
     if (scrubbing) setHeldPicture(scrubPicture);
-    media.seek(seconds);
+    media.seek(seconds, { play: true });
   };
   const subtitlesOn = options.text.some((o) => o.selected && o.key !== 'off');
 
@@ -381,6 +384,7 @@ export default function VideoPlayer({
             onSeek={seekFromBar}
             onScrubChange={setScrubAt}
             thumbnails={previewThumbnails}
+            chapters={chapters}
           />
           <button
             type="button"

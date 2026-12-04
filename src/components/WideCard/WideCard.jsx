@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { serverUrl } from '../../servers/serverStore';
 import { formatRemaining, progressRatio } from '../../utils/format';
 import { itemPath } from '../../utils/routes';
 import Artwork from '../Artwork/Artwork';
@@ -10,7 +11,8 @@ import styles from './WideCard.module.css';
 
 /**
  * A 16:9 card — used for "continue watching" and episode thumbnails, like
- * the landscape rows of watch.plex.tv.
+ * the landscape rows of watch.plex.tv. An item resumed from "continue watching" carries
+ * `previewThumbnailUrl`, the frame where it stopped, shown instead of its artwork.
  */
 export default function WideCard({ item, label }) {
   useTranslation();
@@ -27,6 +29,7 @@ export default function WideCard({ item, label }) {
           item={item}
           type={type}
           size="thumb"
+          src={item.previewThumbnailUrl ? serverUrl(item.previewThumbnailUrl) : undefined}
           ratio="16 / 9"
           title={title}
           placeholderIcon={isEpisode ? 'tv' : 'movie'}

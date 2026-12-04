@@ -3,7 +3,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { START_STREAM, STOP_STREAM } from '../graphql/mutations';
 import { serverUrl } from '../servers/serverStore';
 import { castReceiver } from '../cast/castProfile';
-import { canDecodeAudio, canDecodeVideo, directPlayMime } from '../utils/capabilities';
+import { canDecodeAudio, canDecodeVideo, copiesHdr, directPlayMime } from '../utils/capabilities';
 import { sendBeacon } from '../utils/gqlBeacon';
 import { copyableVideoCodecs, manifestMime } from '../utils/streamProtocol';
 
@@ -46,9 +46,10 @@ export function receiverFor(request) {
  * `quality` is 'original' (copy the video when possible), 'auto' (every quality
  * announced, the player choosing among them) or a video bitrate cap in bits per second,
  * `protocol` is 'DASH' (the default) or 'HLS', and `cast` the capabilities of the Chromecast the
- * stream is for (`cast/protocol.js`), null for this browser.
+ * stream is for (`cast/protocol.js`), null for this browser. `hdr`: the file's HDR video may reach
+ * the browser as it is (`copiesHdr`).
  */
-export function buildStreamInput({ file, version, request, playbackId, key }) {
+export function buildStreamInput({ file, version, request, playbackId, key, hdr = false }) {
   const receiver = receiverFor(request);
   const streams = file.streams ?? [];
   const audio = streams.find((s) => s.id === request.audioId) ?? streams.find((s) => s.kind === 'AUDIO');
@@ -87,6 +88,8 @@ export function buildStreamInput({ file, version, request, playbackId, key }) {
       // Sent as they are when the player decodes them (HEVC in Chrome with a hardware decoder)
       // and the protocol carries them.
       videoCodecs: copyable,
+      // Left false, the server tone-maps HDR video to SDR, which it never copies.
+      hdr,
       // Adaptive on the client's side, as a browser player does it: the manifest lists the
       // copy of the video (with its real codec) and every encode, and the player chooses by the
       // link. Video that cannot be copied (a codec the player cannot decode, or that the
@@ -117,52 +120,60 @@ export function useStreamSession({ file, version, request, playbackId }) {
     let cancelled = false;
     let started = null;
     const key = `${playbackId}-${++counter}`;
-    const { input, loadMime, subtitle } = buildStreamInput({ file, version, request, playbackId, key });
     setState((s) => ({ ...s, status: 'starting', error: null }));
 
     const stop = (session) =>
       client.mutate({ mutation: STOP_STREAM, variables: { input: { session: session.id } } }).catch(() => {});
 
-    client
-      .mutate({ mutation: START_STREAM, variables: { input } })
-      .then(({ data }) => {
-        const payload = data?.startStream;
-        const error = payload?.userErrors?.[0];
-        if (cancelled) {
-          if (payload?.session) stop(payload.session);
-          return;
-        }
-        if (error || !payload?.stream) {
-          setState({ status: 'error', error: error ?? { code: 'UNKNOWN' } });
-          return;
-        }
-        started = payload.session;
-        sessionRef.current = payload.session;
-        setState({
-          status: 'ready',
-          // The server hands out paths (`/streams/…?token=…`): on the chosen server.
-          stream: {
-            ...payload.stream,
-            url: serverUrl(payload.stream.url),
-            subtitlesUrl: serverUrl(payload.stream.subtitlesUrl),
-            subtitleFiles: (payload.stream.subtitleFiles ?? []).map((f) => ({ ...f, url: serverUrl(f.url) })),
-            markers: payload.stream.markers?.nodes ?? [],
-          },
-          session: payload.session,
-          mime: loadMime,
-          input,
-          subtitle,
-          startTime: input.positionMs / 1000,
-          // The Chromecast profile the stream was made for, null for this browser.
-          cast: request.cast ?? null,
+    // Sent on the next tick: an effect torn down at once (React's double mount in development,
+    // a request changed twice in a row) never reaches the server.
+    const timer = setTimeout(async () => {
+      // What a Chromecast displays is not asked yet: HDR is tone-mapped for it.
+      const hdr = !request.cast && (await copiesHdr(file, version));
+      if (cancelled) return;
+      const { input, loadMime, subtitle } = buildStreamInput({ file, version, request, playbackId, key, hdr });
+      client
+        .mutate({ mutation: START_STREAM, variables: { input } })
+        .then(({ data }) => {
+          const payload = data?.startStream;
+          const error = payload?.userErrors?.[0];
+          if (cancelled) {
+            if (payload?.session) stop(payload.session);
+            return;
+          }
+          if (error || !payload?.stream) {
+            setState({ status: 'error', error: error ?? { code: 'UNKNOWN' } });
+            return;
+          }
+          started = payload.session;
+          sessionRef.current = payload.session;
+          setState({
+            status: 'ready',
+            // The server hands out paths (`/streams/…?token=…`): on the chosen server.
+            stream: {
+              ...payload.stream,
+              url: serverUrl(payload.stream.url),
+              subtitlesUrl: serverUrl(payload.stream.subtitlesUrl),
+              subtitleFiles: (payload.stream.subtitleFiles ?? []).map((f) => ({ ...f, url: serverUrl(f.url) })),
+              markers: payload.stream.markers?.nodes ?? [],
+            },
+            session: payload.session,
+            mime: loadMime,
+            input,
+            subtitle,
+            startTime: input.positionMs / 1000,
+            // The Chromecast profile the stream was made for, null for this browser.
+            cast: request.cast ?? null,
+          });
+        })
+        .catch((e) => {
+          if (!cancelled) setState({ status: 'error', error: { code: 'NETWORK', message: e.message } });
         });
-      })
-      .catch((e) => {
-        if (!cancelled) setState({ status: 'error', error: { code: 'NETWORK', message: e.message } });
-      });
+    });
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       if (started) {
         stop(started);
         if (sessionRef.current === started) sessionRef.current = null;
