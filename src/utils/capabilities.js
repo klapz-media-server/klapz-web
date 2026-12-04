@@ -44,9 +44,14 @@ function mseSupports(type) {
   return ok;
 }
 
+/** The container a copy of the video comes in over DASH, fragmented MP4 otherwise. */
+const COPY_CONTAINERS = { vp8: 'video/webm' };
+
+/** Whether this browser decodes a copy of the video as the server sends it. */
 export function canDecodeVideo(codec) {
-  const id = VIDEO_CODECS[codec?.toLowerCase()];
-  return !!id && mseSupports(`video/mp4; codecs="${id}"`);
+  const name = codec?.toLowerCase();
+  const id = VIDEO_CODECS[name];
+  return !!id && mseSupports(`${COPY_CONTAINERS[name] ?? 'video/mp4'}; codecs="${id}"`);
 }
 
 export function canDecodeAudio(codec) {
@@ -54,58 +59,83 @@ export function canDecodeAudio(codec) {
   return !!id && mseSupports(`audio/mp4; codecs="${id}"`);
 }
 
-/** The MIME type to play the original file with, or null when it cannot be played as is. */
-export function directPlayMime(version, audioCodec) {
-  const mime = NATIVE_CONTAINERS[version?.container?.toLowerCase()];
-  if (!mime) return null;
-  if (!canDecodeVideo(version.videoCodec) || !canDecodeAudio(audioCodec ?? version.audioCodec)) return null;
-  const probe = document.createElement('video');
-  return probe.canPlayType(mime) ? mime : null;
-}
-
 /** HDR transfers, as `MediaStream.video.color.transfer` names them and as Media Capabilities does. */
 const HDR_TRANSFERS = { smpte2084: 'pq', 'arib-std-b67': 'hlg' };
 
-/** 10-bit codecs: HDR video is 10-bit, which the 8-bit probes above say nothing of. */
+// HDR is never 8-bit: what a copy of HDR video asks of the decoder is its 10-bit profile.
 const HDR_VIDEO_CODECS = {
-  hevc: 'hvc1.2.4.L153.B0',
-  h265: 'hvc1.2.4.L153.B0',
+  hevc: 'hvc1.2.4.L153.90',
+  h265: 'hvc1.2.4.L153.90',
   vp9: 'vp09.02.51.10',
   av1: 'av01.0.13M.10',
 };
 
+const hdrCache = new Map();
+
 /**
- * Whether this browser shows `file`'s HDR video as it is (`startStream`'s `hdr`): on an HDR
- * screen, decoding its codec at 10 bits with its transfer. False for SDR video, for which it
- * means nothing, for Dolby Vision profiles 5 (no HDR10 base layer for a browser to show) and 7
- * (an enhancement layer a browser does not play), and when the browser cannot say: HDR video is
- * then tone-mapped, as for an SDR screen. Read at each stream, so a window moved to another
- * screen counts from the next one.
+ * Whether `file`'s HDR video may reach this browser as it is (`startStream`'s `hdr`): it
+ * decodes the codec's 10-bit profile with the source's transfer, then shows it in HDR on an HDR
+ * screen and brings it to SDR itself on another, as Chromium and Safari do. Firefox draws PQ as
+ * if it were SDR, washed out: the server tone-maps for it. No API tells whether a browser
+ * tone-maps, hence the user agent. False for SDR video, for which it means nothing, for Dolby
+ * Vision profiles 5 (no HDR10 base layer for a browser to show) and 7 (an enhancement layer a
+ * browser does not play), and when the browser cannot say: HDR video is then tone-mapped.
  */
-export async function playsHdr(file, version) {
-  const video = file.streams?.find((s) => s.kind === 'VIDEO')?.video;
+export function copiesHdr(file, version) {
+  const video = file?.streams?.find((s) => s.kind === 'VIDEO')?.video;
   const transferFunction = HDR_TRANSFERS[video?.color?.transfer];
-  const id = HDR_VIDEO_CODECS[version.videoCodec?.toLowerCase()];
-  if (!transferFunction || !id || [5, 7].includes(video.dolbyVision?.profile)) return false;
-  if (!window.matchMedia?.('(dynamic-range: high)').matches) return false;
-  try {
-    const { supported } = await navigator.mediaCapabilities.decodingInfo({
-      type: 'media-source',
-      video: {
-        contentType: `video/mp4; codecs="${id}"`,
-        width: version.width || 1920,
-        height: version.height || 1080,
-        bitrate: version.bitrate || 20_000_000,
-        framerate: version.frameRate || 24,
-        transferFunction,
-        colorGamut: 'rec2020',
-        // HDR10's static metadata; HLG has none.
-        ...(transferFunction === 'pq' && { hdrMetadataType: 'smpteSt2086' }),
-      },
-    });
-    return !!supported;
-  } catch {
-    // No Media Capabilities, or none of its HDR members: MediaSource cannot tell HDR apart.
-    return false;
+  const id = HDR_VIDEO_CODECS[version?.videoCodec?.toLowerCase()];
+  if (
+    !transferFunction ||
+    !id ||
+    [5, 7].includes(video.dolbyVision?.profile) ||
+    /firefox/i.test(navigator.userAgent) ||
+    !navigator.mediaCapabilities?.decodingInfo
+  ) {
+    return Promise.resolve(false);
   }
+  const width = version.width || 1920;
+  const height = version.height || 1080;
+  const key = `${id} ${transferFunction} ${width}x${height}`;
+  if (!hdrCache.has(key)) {
+    let query;
+    try {
+      query = navigator.mediaCapabilities.decodingInfo({
+        type: 'media-source',
+        video: {
+          contentType: `video/mp4; codecs="${id}"`,
+          width,
+          height,
+          bitrate: version.bitrate || 10_000_000,
+          framerate: version.frameRate || 24,
+          transferFunction,
+          colorGamut: 'rec2020',
+          // HDR10's static metadata; HLG has none.
+          ...(transferFunction === 'pq' && { hdrMetadataType: 'smpteSt2086' }),
+        },
+      });
+    } catch (e) {
+      query = Promise.reject(e);
+    }
+    // A browser without Media Capabilities' HDR members rejects them: tone-mapped.
+    hdrCache.set(key, Promise.resolve(query).then((info) => !!info?.supported, () => false));
+  }
+  return hdrCache.get(key);
+}
+
+/**
+ * The MIME type to play the original file with, or null when it cannot be played as is.
+ *
+ * The codecs are asked for in the file's own container: Chrome decodes VP8 in WebM but not in
+ * MP4, so asking about MP4 would turn every VP8 WebM into a conversion.
+ */
+export function directPlayMime(version, audioCodec) {
+  const mime = NATIVE_CONTAINERS[version?.container?.toLowerCase()];
+  if (!mime) return null;
+  const video = VIDEO_CODECS[version.videoCodec?.toLowerCase()];
+  const audio = AUDIO_CODECS[(audioCodec ?? version.audioCodec)?.toLowerCase()];
+  if (!video || !audio) return null;
+  if (!mseSupports(`${mime}; codecs="${video}"`) || !mseSupports(`${mime}; codecs="${audio}"`)) return null;
+  const probe = document.createElement('video');
+  return probe.canPlayType(mime) ? mime : null;
 }

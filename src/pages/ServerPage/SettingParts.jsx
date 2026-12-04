@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { useTranslation } from 'react-i18next';
-import Button from '../../components/Button/Button';
-import Dropdown, { DropdownItem } from '../../components/Dropdown/Dropdown';
 import Icon from '../../components/Icon/Icon';
+import InfoTip from '../../components/InfoTip/InfoTip';
 import SegmentedControl from '../../components/SegmentedControl/SegmentedControl';
+import Select from '../../components/Select/Select';
 import SettingsSection from '../../components/SettingsSection/SettingsSection';
 import TextField from '../../components/TextField/TextField';
 import { UPDATE_SERVER_SETTINGS } from '../../graphql/mutations';
-import { formatDate } from '../../utils/format';
-import { decimalValue, integerValue, invalidText, recommendedLabel, settingText } from './settingText';
+import { decimalValue, integerValue, invalidText, listedStep, numberOptions, recommendedLabel, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
 /**
@@ -33,15 +32,16 @@ export function SettingControl({ setting, label, disabled: busy, error, onChange
 
   if (setting.kind === 'BOOLEAN') {
     return (
-      <SegmentedControl
+      <Select
+        align="end"
         label={label}
         disabled={disabled}
         options={[
+          { value: 'true', label: t('On') },
           { value: 'false', label: t('Off') },
-          { value: 'true', label: t('On'), tone: 'accent' },
         ]}
         value={setting.value}
-        onChange={onChange}
+        onChange={(value) => value !== setting.value && onChange(value)}
       />
     );
   }
@@ -65,12 +65,26 @@ export function SettingControl({ setting, label, disabled: busy, error, onChange
       />
     );
   }
+  if (listedStep(setting)) {
+    // Each step of its range in a list, after Automatic for an optional one: picking Automatic
+    // goes back to the default, none.
+    return (
+      <Select
+        align="end"
+        label={label}
+        options={numberOptions(t, setting)}
+        value={setting.value}
+        disabled={disabled}
+        onChange={(value) => value !== setting.value && onChange(value === '' ? null : value)}
+      />
+    );
+  }
   if (setting.kind === 'INTEGER') {
     // A browser's number field reads what it cannot parse as empty, which an optional setting
     // would take for "automatic": the field stays text, and `useSaveSetting` checks it. Emptied,
     // an optional setting goes back to its default, none.
     const commit = () => onChange(draft.trim() === '' && setting.optional ? null : draft);
-    const bounds = { minimum: setting.minimum, maximum: setting.maximum, default: setting.defaultValue };
+    const bounds = { minimum: setting.minimum, maximum: setting.maximum };
     return (
       <TextField
         aria-label={label}
@@ -80,11 +94,7 @@ export function SettingControl({ setting, label, disabled: busy, error, onChange
         value={draft}
         disabled={disabled}
         error={error}
-        hint={
-          setting.defaultValue === ''
-            ? t('From {{minimum}} to {{maximum}}', bounds)
-            : t('From {{minimum}} to {{maximum}}, {{default}} by default', bounds)
-        }
+        hint={t('From {{minimum}} to {{maximum}}', bounds)}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
@@ -144,29 +154,20 @@ export function SettingControl({ setting, label, disabled: busy, error, onChange
     );
   }
   return (
-    <Dropdown label={setting.value} align="end" buttonClassName={styles.settingChoice}>
-      {(close) =>
-        setting.choices.map((choice) => (
-          <DropdownItem
-            key={choice}
-            active={choice === setting.value}
-            disabled={disabled}
-            onClick={() => {
-              close();
-              if (choice !== setting.value) onChange(choice);
-            }}
-          >
-            {choice}
-            {choice === setting.defaultValue && <span className={styles.settingDefault}>{t('default')}</span>}
-          </DropdownItem>
-        ))
-      }
-    </Dropdown>
+    <Select
+      align="end"
+      label={label}
+      options={setting.choices.map((choice) => ({ value: choice, label: choice }))}
+      value={setting.value}
+      disabled={disabled}
+      onChange={(choice) => choice !== setting.value && onChange(choice)}
+    />
   );
 }
 
 /** Whether a setting's kind has a field to type in, under which a refusal shows. */
-export const typed = (setting) => setting.kind === 'INTEGER' || setting.kind === 'ADDRESS' || setting.kind === 'DECIMAL';
+export const typed = (setting) =>
+  !listedStep(setting) && (setting.kind === 'INTEGER' || setting.kind === 'ADDRESS' || setting.kind === 'DECIMAL');
 
 /**
  * Saving one server setting: `save(value)`, `null` going back to its default. A refusal
@@ -230,45 +231,20 @@ function ReadOnlyNote({ setting }) {
   );
 }
 
-/**
- * Under a setting: its key, whether an owner moved it off its default, and going back to it; or
- * that the server was started with its value.
- */
-export function SettingFoot({ setting, disabled, onReset }) {
+/** The key of a setting, behind an "i" beside its title. */
+export function SettingKey({ setting }) {
   const { t } = useTranslation();
-  const emptyLabel = setting.defaultValue === '' ? settingText(t, setting).emptyLabel : null;
-  return (
-    <div className={styles.settingFoot}>
-      <code className={styles.settingKey}>{setting.key}</code>
-      <span>{t('Recommended: {{value}}', { value: recommendedLabel(t, setting) })}</span>
-      {setting.readOnly ? (
-        <ReadOnlyNote setting={setting} />
-      ) : setting.isDefault ? (
-        <span>{t('Default value')}</span>
-      ) : (
-        <>
-          <span>
-            {setting.updatedBy
-              ? t('Changed by {{username}} on {{date}}', { username: setting.updatedBy.username, date: formatDate(setting.updatedAt) })
-              : t('Changed on {{date}}', { date: formatDate(setting.updatedAt) })}
-          </span>
-          {setting.value !== setting.defaultValue && (
-            <Button size="sm" variant="ghost" icon="replay" disabled={disabled} onClick={onReset}>
-              {setting.defaultValue === '' && !emptyLabel
-                ? t('Clear')
-                : t('Back to {{value}}', { value: recommendedLabel(t, setting) })}
-            </Button>
-          )}
-        </>
-      )}
-    </div>
-  );
+  return <InfoTip label={t('Key of the setting')}>{setting.key}</InfoTip>;
 }
 
-/** A value as the interface says it: `true` and `false` are On and Off. */
-export function shownValue(t, setting, value) {
-  if (setting.kind === 'BOOLEAN') return value === 'true' ? t('On') : t('Off');
-  return value;
+/** Under a setting the server was started with: where its value comes from. Nothing otherwise. */
+export function SettingFoot({ setting }) {
+  if (!setting.readOnly) return null;
+  return (
+    <div className={styles.settingFoot}>
+      <ReadOnlyNote setting={setting} />
+    </div>
+  );
 }
 
 /** A refusal shown under a whole setting, for a control that has no field of its own. */
@@ -290,13 +266,14 @@ export function SettingRow({ setting }) {
   return (
     <SettingsSection
       title={text.title}
+      info={<SettingKey setting={setting} />}
       description={text.description}
       aside={
         <SettingControl setting={setting} label={text.title} disabled={saving} error={typed(setting) ? failure : null} onChange={save} />
       }
     >
-      <SettingFoot setting={setting} disabled={saving} onReset={() => save(null)} />
-      {!typed(setting) && <SettingFailure>{failure}</SettingFailure>}
+      {setting.readOnly && <SettingFoot setting={setting} />}
+      {!typed(setting) && failure && <SettingFailure>{failure}</SettingFailure>}
     </SettingsSection>
   );
 }

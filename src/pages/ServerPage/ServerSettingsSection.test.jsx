@@ -73,6 +73,17 @@ const TONE_SETTINGS = [
   }),
 ];
 
+/** A decimal typed in a field: one the client has no list for. */
+const RATIO = setting({
+  key: 'transcoder.example.ratio',
+  kind: 'DECIMAL',
+  defaultValue: '0',
+  value: '0',
+  decimalMinimum: 0,
+  decimalMaximum: 10,
+  advanced: true,
+});
+
 function settingsMock(nodes = TONE_SETTINGS) {
   return {
     request: { query: SERVER_SETTINGS, variables: { namespace: 'transcoder' } },
@@ -144,7 +155,6 @@ describe('ServerSettingsSection tone mapping', () => {
     expect(input).toHaveProperty('value', '2');
     expect(screen.getByText('From 0 to 100')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Custom' }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Back to Automatic' })).toBeTruthy();
 
     // Emptying the field is not Automatic: nothing is sent.
     fireEvent.change(input, { target: { value: '' } });
@@ -157,7 +167,7 @@ describe('ServerSettingsSection tone mapping', () => {
 
   it('saves a DECIMAL in canonical form', async () => {
     const updated = setting({
-      key: 'transcoder.tone_mapping.desaturation',
+      key: 'transcoder.example.ratio',
       kind: 'DECIMAL',
       defaultValue: '0',
       value: '0.5',
@@ -170,7 +180,7 @@ describe('ServerSettingsSection tone mapping', () => {
     const updateMock = {
       request: {
         query: UPDATE_SERVER_SETTINGS,
-        variables: { input: { settings: [{ key: 'transcoder.tone_mapping.desaturation', value: '0.5' }] } },
+        variables: { input: { settings: [{ key: 'transcoder.example.ratio', value: '0.5' }] } },
       },
       result: {
         data: {
@@ -183,12 +193,11 @@ describe('ServerSettingsSection tone mapping', () => {
       },
     };
 
-    await renderSection([settingsMock(), updateMock]);
+    await renderSection([settingsMock([...TONE_SETTINGS, RATIO]), updateMock]);
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    const input = screen.getByRole('textbox', { name: 'Tone mapping desaturation' });
+    const input = screen.getByRole('textbox', { name: 'transcoder.example.ratio' });
     fireEvent.change(input, { target: { value: ' 0.50 ' } });
     fireEvent.blur(input);
-    expect(await screen.findByRole('button', { name: 'Back to 0' })).toBeTruthy();
     await waitFor(() => expect(input).toHaveProperty('value', '0.5'));
   });
 
@@ -197,7 +206,7 @@ describe('ServerSettingsSection tone mapping', () => {
     const updateMock = {
       request: {
         query: UPDATE_SERVER_SETTINGS,
-        variables: { input: { settings: [{ key: 'transcoder.tone_mapping.desaturation', value: '11' }] } },
+        variables: { input: { settings: [{ key: 'transcoder.example.ratio', value: '11' }] } },
       },
       result: () => {
         saved = true;
@@ -205,15 +214,65 @@ describe('ServerSettingsSection tone mapping', () => {
       },
     };
 
-    await renderSection([settingsMock(), updateMock]);
+    await renderSection([settingsMock([...TONE_SETTINGS, RATIO]), updateMock]);
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    const input = screen.getByRole('textbox', { name: 'Tone mapping desaturation' });
+    const input = screen.getByRole('textbox', { name: 'transcoder.example.ratio' });
     fireEvent.change(input, { target: { value: '11' } });
     fireEvent.blur(input);
     await screen.findByText('Enter a number in the allowed range, or leave it empty if the setting allows it.');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input).toHaveProperty('value', '11');
     expect(saved).toBeUndefined();
+  });
+
+  it('turns a switch on and off from a select', async () => {
+    let sent;
+    const off = {
+      request: {
+        query: UPDATE_SERVER_SETTINGS,
+        variables: { input: { settings: [{ key: 'transcoder.tone_mapping.enabled', value: 'false' }] } },
+      },
+      result: () => {
+        sent = 'false';
+        return { data: { updateServerSettings: { __typename: 'UpdateServerSettingsPayload', settings: [], userErrors: [] } } };
+      },
+    };
+    await renderSection([settingsMock(), off]);
+    const select = screen.getByRole('combobox', { name: 'HDR tone mapping' });
+    expect(screen.getByText('On')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'On' })).toBeNull();
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['On', 'Off']);
+    fireEvent.click(screen.getByRole('option', { name: 'Off' }));
+    await waitFor(() => expect(sent).toBe('false'));
+  });
+
+  it('picks the desaturation and the peak from lists, their landmarks named', async () => {
+    const peak = setting({
+      key: 'transcoder.tone_mapping.peak',
+      kind: 'DECIMAL',
+      defaultValue: '0',
+      value: '0',
+      decimalMinimum: 0,
+      decimalMaximum: 100,
+      advanced: true,
+    });
+    // reinhard, the algorithm set, reads the peak (bt2390 would hide it).
+    await renderSection([settingsMock([...TONE_SETTINGS, peak])]);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(screen.queryByRole('textbox', { name: 'Tone mapping desaturation' })).toBeNull();
+
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Tone mapping desaturation' }), { key: 'ArrowDown' });
+    let options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options).toHaveLength(21);
+    expect(options.slice(0, 3)).toEqual(['0Off', '0.5', '1']);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Tone mapping desaturation' }), { key: 'Escape' });
+
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Tone mapping peak' }), { key: 'ArrowDown' });
+    options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options).toHaveLength(101);
+    expect(options[0]).toBe('0From the file');
+    expect(options[10]).toBe('101,000 cd/m²');
   });
 
   it('shows no number field for an optional DECIMAL left on Automatic until Custom is chosen', async () => {
@@ -226,26 +285,15 @@ describe('ServerSettingsSection tone mapping', () => {
     expect(screen.getByRole('textbox', { name: 'Tone mapping parameter' })).toBeTruthy();
   });
 
-  it('shows Recommended from each setting defaultValue, not hardcoded in the copy', async () => {
+  it('shows each key behind an info tip, and no default value', async () => {
     await renderSection();
-    expect(screen.getByText('Recommended: On')).toBeTruthy();
+    const keys = () => screen.getAllByRole('tooltip', { hidden: true }).map((tip) => tip.textContent);
+    expect(keys()).toContain('transcoder.tone_mapping.enabled');
     fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-    expect(screen.getByText('Recommended: hable')).toBeTruthy();
-    expect(screen.getAllByText('Recommended: 0').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Recommended: Automatic')).toBeTruthy();
+    expect(keys()).toContain('transcoder.tone_mapping.algorithm');
+    expect(screen.queryByText(/Recommended/)).toBeNull();
+    expect(screen.queryByText(/^From .* by default$/)).toBeNull();
     expect(screen.getByText(/0 turns it off\./i)).toBeTruthy();
-    expect(screen.queryByText(/recommended\)/i)).toBeNull();
-  });
-
-  it('offers to go back to the default only when the chosen value differs from it', async () => {
-    const enabled = (value) =>
-      setting({ key: 'transcoder.tone_mapping.enabled', kind: 'BOOLEAN', defaultValue: 'true', value, isDefault: false });
-    await renderSection([settingsMock([enabled('false')])]);
-    expect(screen.getByRole('button', { name: 'Back to On' })).toBeTruthy();
-    cleanup();
-
-    await renderSection([settingsMock([enabled('true')])]);
-    expect(screen.queryByRole('button', { name: /Back to/ })).toBeNull();
   });
 
   it('hides the parameter while the chosen algorithm ignores it', async () => {
@@ -279,6 +327,9 @@ const crf = {
   updatedBy: null,
 };
 
+/** An optional whole number typed in a field: one the client has no list for. */
+const limit = { ...crf, key: 'transcoder.example.limit', environmentVariable: 'TRANSCODER_EXAMPLE_LIMIT' };
+
 function listing(...nodes) {
   return {
     request: { query: SERVER_SETTINGS, variables: { namespace: 'transcoder' } },
@@ -286,16 +337,16 @@ function listing(...nodes) {
   };
 }
 
-const listed = listing(crf);
+const listed = listing(limit);
 
-function saved(value) {
+function saved(value, base = limit) {
   return {
-    request: { query: UPDATE_SERVER_SETTINGS, variables: { input: { settings: [{ key: crf.key, value }] } } },
+    request: { query: UPDATE_SERVER_SETTINGS, variables: { input: { settings: [{ key: base.key, value }] } } },
     result: {
       data: {
         updateServerSettings: {
           __typename: 'UpdateServerSettingsPayload',
-          settings: [{ ...crf, value, isDefault: false, updatedAt: '2026-11-28T10:00:00Z' }],
+          settings: [{ ...base, value, isDefault: false, updatedAt: '2026-11-28T10:00:00Z' }],
           userErrors: [],
         },
       },
@@ -310,7 +361,7 @@ async function crfField(mocks, listedFirst = listed) {
       <ServerSettingsSection namespace="transcoder" />
     </MockedProvider>,
   );
-  return screen.findByLabelText('H.264 quality (CRF)');
+  return screen.findByLabelText('transcoder.example.limit');
 }
 
 describe('integerValue', () => {
@@ -330,6 +381,39 @@ describe('integerValue', () => {
   });
 });
 
+describe('ServerSettingsSection H.264 quality', () => {
+  it('picks the quality from a list, Automatic first, and goes back to it', async () => {
+    const sent = [];
+    const track = (mock, name) => ({ ...mock, result: () => (sent.push(name), mock.result) });
+    const automatic = {
+      request: { query: UPDATE_SERVER_SETTINGS, variables: { input: { settings: [{ key: crf.key, value: null }] } } },
+      result: { data: { updateServerSettings: { __typename: 'UpdateServerSettingsPayload', settings: [crf], userErrors: [] } } },
+    };
+    render(
+      <MockedProvider
+        mocks={[listing(crf), track(saved('28', crf), 'saved'), track(automatic, 'automatic')]}
+        cache={new InMemoryCache({ typePolicies: { ServerSetting: { keyFields: ['key'] } } })}
+      >
+        <ServerSettingsSection namespace="transcoder" />
+      </MockedProvider>,
+    );
+    const select = await screen.findByRole('combobox', { name: 'H.264 quality (CRF)' });
+    expect(screen.getByText('Automatic')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'H.264 quality (CRF)' })).toBeNull();
+
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    const options = screen.getAllByRole('option');
+    expect(options).toHaveLength(53);
+    expect(options[1].textContent).toBe('0Lossless');
+    fireEvent.click(screen.getByText('28'));
+    await waitFor(() => expect(sent).toEqual(['saved']));
+
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: 'Automatic' }));
+    await waitFor(() => expect(sent).toEqual(['saved', 'automatic']));
+  });
+});
+
 describe('ServerSettingsSection optional integer', () => {
   it('shows an empty optional integer as automatic', async () => {
     const field = await crfField([]);
@@ -341,25 +425,25 @@ describe('ServerSettingsSection optional integer', () => {
     const field = await crfField([saved('28')]);
     fireEvent.change(field, { target: { value: ' 028 ' } });
     fireEvent.blur(field);
-    expect(await screen.findByRole('button', { name: /Clear/ })).toBeTruthy();
-    expect(field.value).toBe('28');
+    await waitFor(() => expect(field.value).toBe('28'));
   });
 
   it('goes back to automatic when emptied', async () => {
     const reset = {
-      request: { query: UPDATE_SERVER_SETTINGS, variables: { input: { settings: [{ key: crf.key, value: null }] } } },
+      request: { query: UPDATE_SERVER_SETTINGS, variables: { input: { settings: [{ key: limit.key, value: null }] } } },
       result: {
-        data: { updateServerSettings: { __typename: 'UpdateServerSettingsPayload', settings: [crf], userErrors: [] } },
+        data: { updateServerSettings: { __typename: 'UpdateServerSettingsPayload', settings: [limit], userErrors: [] } },
       },
     };
-    const field = await crfField([saved('28'), reset]);
+    const sent = [];
+    const track = (mock, name) => ({ ...mock, result: () => (sent.push(name), mock.result) });
+    const field = await crfField([track(saved('28'), 'saved'), track(reset, 'reset')]);
     fireEvent.change(field, { target: { value: '28' } });
     fireEvent.blur(field);
-    await screen.findByRole('button', { name: /Clear/ });
+    await waitFor(() => expect(sent).toEqual(['saved']));
     fireEvent.change(field, { target: { value: '' } });
     fireEvent.blur(field);
-    await screen.findByText('Default value');
-    expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull();
+    await waitFor(() => expect(sent).toEqual(['saved', 'reset']));
   });
 
   it('refuses an out-of-range value without sending it', async () => {
@@ -376,11 +460,11 @@ describe('ServerSettingsSection optional integer', () => {
   });
 
   it('shows a setting the server was started with as read-only', async () => {
-    const configured = { ...crf, value: '20', isDefault: false, readOnly: true };
+    const configured = { ...limit, value: '20', isDefault: false, readOnly: true };
     const field = await crfField([], listing(configured));
     expect(field.value).toBe('20');
     expect(field.disabled).toBe(true);
-    expect(screen.getByText(/Set by the server in TRANSCODER_H264_CRF/)).toBeTruthy();
+    expect(screen.getByText(/Set by the server in TRANSCODER_EXAMPLE_LIMIT/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Clear/ })).toBeNull();
   });
 });

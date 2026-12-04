@@ -1,3 +1,45 @@
+import { formatNumber } from '../../utils/format';
+
+/** The numbers picked from a list of their range rather than typed, by the step between two. */
+const LISTED_NUMBERS = {
+  'transcoder.h264.crf': 1,
+  'transcoder.tone_mapping.desaturation': 0.5,
+  'transcoder.tone_mapping.peak': 1,
+  'analysis.concurrency.headers': 1,
+  'analysis.concurrency.deep': 1,
+  'analysis.concurrency.subtitles': 1,
+  'analysis.concurrency.preview_thumbnails': 1,
+};
+
+/** The step of a number picked from a list, or null for one that is typed. */
+export function listedStep(setting) {
+  if (setting.kind !== 'INTEGER' && setting.kind !== 'DECIMAL') return null;
+  return LISTED_NUMBERS[setting.key] ?? null;
+}
+
+/**
+ * The options of a number picked from a list: each step of its range, `Automatic` first for an
+ * optional one (value `''`), the value it holds kept even off the steps. `hint(n)` (from
+ * `settingText`) names a landmark of the range.
+ */
+export function numberOptions(t, setting) {
+  const step = listedStep(setting);
+  const text = settingText(t, setting);
+  const minimum = Number(setting.kind === 'DECIMAL' ? setting.decimalMinimum : setting.minimum);
+  const maximum = Number(setting.kind === 'DECIMAL' ? setting.decimalMaximum : setting.maximum);
+  const option = (n) => ({ value: String(n), label: formatNumber(n), hint: text.hint?.(n) ?? undefined });
+  const numbers = [];
+  // Counted in steps rather than added up, so 0.1 + 0.2 never strays off 0.3.
+  for (let i = 0; minimum + i * step <= maximum + 1e-9; i += 1) {
+    numbers.push(option(Math.round((minimum + i * step) * 1000) / 1000));
+  }
+  if (setting.value !== '' && !numbers.some((o) => o.value === setting.value)) {
+    numbers.push(option(Number(setting.value)));
+    numbers.sort((a, b) => Number(a.value) - Number(b.value));
+  }
+  return setting.optional ? [{ value: '', label: text.emptyLabel ?? t('Automatic') }, ...numbers] : numbers;
+}
+
 /**
  * The title and explanation of a server setting, in the interface's language. A key the
  * client does not know yet shows as the server describes it, in English.
@@ -40,6 +82,7 @@ export function settingText(t, setting) {
       return {
         title: t('Tone mapping desaturation'),
         description: t('Desaturate colours brighter than this level. 0 turns it off.'),
+        hint: (n) => (n === 0 ? t('Off') : null),
       };
     case 'transcoder.tone_mapping.peak':
       return {
@@ -47,6 +90,7 @@ export function settingText(t, setting) {
         description: t(
           "Signal peak override in multiples of 100 cd/m². 0 uses the peak from the file's metadata.",
         ),
+        hint: (n) => (n === 0 ? t('From the file') : t('{{value}} cd/m²', { value: formatNumber(n * 100) })),
       };
     case 'transcoder.tone_mapping.parameter':
       return {
@@ -60,8 +104,11 @@ export function settingText(t, setting) {
       return {
         title: t('H.264 quality (CRF)'),
         description: t(
-          'The picture quality the server aims for on every video it converts to H.264, from 0 (lossless) to 51 (coarsest). A lower number gives a sharper picture and uses more of the bandwidth, never beyond the bitrate of the quality the player asked for. Leave it empty for Automatic: each quality keeps its own factor, from 16 to 24. Applies from the next playback.',
+          'The picture quality the server aims for on every video it converts to H.264, from 0 (lossless) to 51 (coarsest). A lower number gives a sharper picture and uses more of the bandwidth, never beyond the bitrate of the quality the player asked for. With Automatic, each quality keeps its own factor, from 16 to 24. Applies from the next playback.',
         ),
+        // Picked from a list (see `listedStep`), its landmarks named.
+        emptyLabel: t('Automatic'),
+        hint: (n) => ({ 0: t('Lossless'), 18: t('Visually lossless'), 51: t('Coarsest') })[n] ?? null,
       };
     case 'analysis.deep':
       return {

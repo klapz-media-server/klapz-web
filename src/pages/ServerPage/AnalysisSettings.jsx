@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import SettingsSection from '../../components/SettingsSection/SettingsSection';
-import { SettingControl, SettingFailure, SettingFoot, SettingRow, useSaveSetting } from './SettingParts';
+import { SettingControl, SettingFailure, SettingFoot, SettingKey, SettingRow, useSaveSetting } from './SettingParts';
 import { ANALYSIS_TASKS, quickAnalysisText, settingText } from './settingText';
 import styles from './ServerPage.module.css';
 
@@ -15,13 +15,14 @@ function TaskLine({ setting, heading }) {
   return (
     <div className={styles.analysisLine}>
       <div className={styles.analysisLineHead}>
-        <div>
-          <span className={styles.analysisLineTitle}>{heading ?? text.title}</span>
-          <p className={styles.analysisLineDescription}>{text.description}</p>
-        </div>
+        <span className={styles.analysisLineTitle}>
+          {heading ?? text.title}
+          <SettingKey setting={setting} />
+        </span>
         <SettingControl setting={setting} label={text.title} disabled={saving} error={failure} onChange={save} />
       </div>
-      <SettingFoot setting={setting} disabled={saving} onReset={() => save(null)} />
+      <p className={styles.analysisLineDescription}>{text.description}</p>
+      {setting.readOnly && <SettingFoot setting={setting} />}
     </div>
   );
 }
@@ -31,21 +32,19 @@ function ToggledTask({ toggle, options, concurrency }) {
   const { t } = useTranslation();
   const { save, saving, failure } = useSaveSetting(toggle);
   const text = settingText(t, toggle);
+  const on = toggle.value === 'true';
   return (
     <SettingsSection
       title={text.title}
+      info={<SettingKey setting={toggle} />}
       description={text.description}
       aside={<SettingControl setting={toggle} label={text.title} disabled={saving} onChange={save} />}
     >
-      <SettingFoot setting={toggle} disabled={saving} onReset={() => save(null)} />
-      <SettingFailure>{failure}</SettingFailure>
-      {toggle.perLibrary && (
-        <p className={styles.analysisNote}>{t('Each library follows this value unless it holds its own, in its analysis settings.')}</p>
-      )}
-      {options.map((option) => (
-        <TaskLine key={option.key} setting={option} />
-      ))}
-      {concurrency && <TaskLine setting={concurrency} heading={t('Tasks at once')} />}
+      {toggle.readOnly && <SettingFoot setting={toggle} />}
+      {failure && <SettingFailure>{failure}</SettingFailure>}
+      {/* Off, the task is not run: how it is done and how many at once are moot. */}
+      {on && options.map((option) => <TaskLine key={option.key} setting={option} />)}
+      {on && concurrency && <TaskLine setting={concurrency} heading={t('Tasks at once')} />}
     </SettingsSection>
   );
 }

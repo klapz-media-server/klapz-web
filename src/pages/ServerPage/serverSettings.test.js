@@ -19,6 +19,18 @@ describe('settingApplies', () => {
     expect(settingApplies(peak, [algorithm('hable'), peak])).toBe(true);
   });
 
+  it('hides every setting of tone mapping while it is off, but its switch', () => {
+    const enabled = (value) => ({ key: 'transcoder.tone_mapping.enabled', value, advanced: false });
+    const crf = { key: 'transcoder.h264.crf', advanced: false };
+    const all = (value) => [enabled(value), algorithm('reinhard'), parameter, peak, crf];
+    expect(splitSettings(all('false'))).toEqual({ basic: [enabled('false'), crf], advanced: [] });
+    expect(splitSettings(all('true')).advanced.map((s) => s.key)).toEqual([
+      'transcoder.tone_mapping.algorithm',
+      'transcoder.tone_mapping.parameter',
+      'transcoder.tone_mapping.peak',
+    ]);
+  });
+
   it('keeps every other setting', () => {
     expect(settingApplies(basic, [algorithm('hable'), basic])).toBe(true);
     expect(splitSettings([algorithm('hable'), parameter]).advanced.map((s) => s.key)).toEqual([

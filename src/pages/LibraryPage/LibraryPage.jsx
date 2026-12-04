@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useApolloClient, useQuery } from '@apollo/client/react';
 import { useTranslation } from 'react-i18next';
 import Button from '../../components/Button/Button';
-import Dropdown, { DropdownItem } from '../../components/Dropdown/Dropdown';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import Icon from '../../components/Icon/Icon';
 import JumpBar, { letterOffsets } from '../../components/JumpBar/JumpBar';
@@ -13,6 +12,7 @@ import MediaRow from '../../components/MediaRow/MediaRow';
 import MediaTasksDialog from '../../components/MediaTasksDialog/MediaTasksDialog';
 import PosterGrid from '../../components/PosterGrid/PosterGrid';
 import ScanButton from '../../components/ScanButton/ScanButton';
+import Select from '../../components/Select/Select';
 import Spinner from '../../components/Spinner/Spinner';
 import TagList from '../../components/TagList/TagList';
 import VirtualPosterGrid from '../../components/VirtualPosterGrid/VirtualPosterGrid';
@@ -188,22 +188,13 @@ function AllItems({ libraryId, genres, params, empty }) {
     <>
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
-          <Dropdown label={sort.label(t)} icon="sort" buttonClassName={styles.toolButton}>
-            {(close) =>
-              SORTS.map((s) => (
-                <DropdownItem
-                  key={s.value}
-                  active={s.value === sort.value}
-                  onClick={() => {
-                    close();
-                    update({ sort: s.value, dir: null });
-                  }}
-                >
-                  {s.label(t)}
-                </DropdownItem>
-              ))
-            }
-          </Dropdown>
+          <Select
+            icon="sort"
+            label={t('Sort by')}
+            options={SORTS.map((s) => ({ value: s.value, label: s.label(t) }))}
+            value={sort.value}
+            onChange={(value) => value !== sort.value && update({ sort: value, dir: null })}
+          />
           {sort.value !== 'RANDOM' && (
             <button
               type="button"
