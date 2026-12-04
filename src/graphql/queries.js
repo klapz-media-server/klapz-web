@@ -452,6 +452,15 @@ export const PLAYER_ITEM = gql`
         versions {
           ...PlayerVersion
         }
+        chapters(first: 500) {
+          nodes {
+            id
+            index
+            startMs
+            endMs
+            title
+          }
+        }
       }
       ... on Show {
         title
@@ -491,6 +500,15 @@ export const PLAYER_ITEM = gql`
         }
         versions {
           ...PlayerVersion
+        }
+        chapters(first: 500) {
+          nodes {
+            id
+            index
+            startMs
+            endMs
+            title
+          }
         }
         season {
           id

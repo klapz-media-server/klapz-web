@@ -56,6 +56,7 @@ function withPlayerQualities(trackOptions, shakaOptions, shakaState) {
  *   buffering and every 10 s; `positionRef` holds the current time.
  * - `markers`: the stream's intros and credits (`stream.markers`), offered to
  *   skip while they play.
+ * - `chapters`: the item's chapters (`item.chapters.nodes`), dividing the seek bar.
  */
 export default function VideoPlayer({
   src,
@@ -77,6 +78,7 @@ export default function VideoPlayer({
   durationHintMs,
   markers,
   previewThumbnails,
+  chapters,
 }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
@@ -353,6 +355,7 @@ export default function VideoPlayer({
             onSeek={seekFromBar}
             onScrubChange={setScrubAt}
             thumbnails={previewThumbnails}
+            chapters={chapters}
           />
           <button
             type="button"
