@@ -1,7 +1,7 @@
 /**
  * How a converted stream is cut up, a choice of this browser: 'DASH' (fragmented MP4, the
- * default) or 'HLS' (MPEG-TS). The server copies H.264, HEVC, VP9 and AV1 over DASH but only
- * H.264 over HLS. Text subtitles come whole beside either: listed in a DASH manifest, loaded apart
+ * default) or 'HLS' (MPEG-TS). The server copies H.264, HEVC, VP8, VP9 and AV1 over DASH (VP8 in
+ * WebM segments, the rest in fragmented MP4) but only H.264 over HLS. Text subtitles come whole beside either: listed in a DASH manifest, loaded apart
  * over HLS.
  */
 
@@ -30,7 +30,7 @@ export function setStreamProtocol(protocol) {
 
 /** The video codecs the server sends as they are over `protocol`, as `MediaStream.codec` names them. */
 export function copyableVideoCodecs(protocol) {
-  return protocol === 'HLS' ? ['h264'] : ['h264', 'hevc', 'vp9', 'av1'];
+  return protocol === 'HLS' ? ['h264'] : ['h264', 'hevc', 'vp8', 'vp9', 'av1'];
 }
 
 /** The MIME type Shaka loads a manifest of `protocol` as. */

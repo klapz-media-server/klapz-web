@@ -44,9 +44,14 @@ function mseSupports(type) {
   return ok;
 }
 
+/** The container a copy of the video comes in over DASH, fragmented MP4 otherwise. */
+const COPY_CONTAINERS = { vp8: 'video/webm' };
+
+/** Whether this browser decodes a copy of the video as the server sends it. */
 export function canDecodeVideo(codec) {
-  const id = VIDEO_CODECS[codec?.toLowerCase()];
-  return !!id && mseSupports(`video/mp4; codecs="${id}"`);
+  const name = codec?.toLowerCase();
+  const id = VIDEO_CODECS[name];
+  return !!id && mseSupports(`${COPY_CONTAINERS[name] ?? 'video/mp4'}; codecs="${id}"`);
 }
 
 export function canDecodeAudio(codec) {
@@ -100,11 +105,19 @@ export function copiesHdr(codec, version) {
   return hdrCache.get(key);
 }
 
-/** The MIME type to play the original file with, or null when it cannot be played as is. */
+/**
+ * The MIME type to play the original file with, or null when it cannot be played as is.
+ *
+ * The codecs are asked for in the file's own container: Chrome decodes VP8 in WebM but not in
+ * MP4, so asking about MP4 would turn every VP8 WebM into a conversion.
+ */
 export function directPlayMime(version, audioCodec) {
   const mime = NATIVE_CONTAINERS[version?.container?.toLowerCase()];
   if (!mime) return null;
-  if (!canDecodeVideo(version.videoCodec) || !canDecodeAudio(audioCodec ?? version.audioCodec)) return null;
+  const video = VIDEO_CODECS[version.videoCodec?.toLowerCase()];
+  const audio = AUDIO_CODECS[(audioCodec ?? version.audioCodec)?.toLowerCase()];
+  if (!video || !audio) return null;
+  if (!mseSupports(`${mime}; codecs="${video}"`) || !mseSupports(`${mime}; codecs="${audio}"`)) return null;
   const probe = document.createElement('video');
   return probe.canPlayType(mime) ? mime : null;
 }
