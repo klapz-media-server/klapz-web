@@ -184,6 +184,7 @@ export default function StreamPlayer({ item, version, file, title, subtitle, pos
     <VideoPlayer
       src={stream?.url ?? null}
       startTime={session.startTime}
+      coverTime={request.positionMs / 1000}
       mimeType={session.mime}
       textTrack={textTrack}
       title={title}

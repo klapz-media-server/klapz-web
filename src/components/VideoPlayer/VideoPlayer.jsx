@@ -57,6 +57,9 @@ function withPlayerQualities(trackOptions, shakaOptions, shakaState) {
  * - `markers`: the stream's intros and credits (`stream.markers`), offered to
  *   skip while they play.
  * - `chapters`: the item's chapters (`item.chapters.nodes`), dividing the seek bar.
+ * - `coverTime`: where the stream being started will play from, in seconds (`startTime` when
+ *   left out): until its first frame is painted, the preview thumbnail of that time covers the
+ *   black video, blurred — or the item's background when there is none.
  */
 export default function VideoPlayer({
   src,
@@ -79,6 +82,7 @@ export default function VideoPlayer({
   markers,
   previewThumbnails,
   chapters,
+  coverTime,
 }) {
   const { t } = useTranslation();
   const rootRef = useRef(null);
@@ -117,6 +121,24 @@ export default function VideoPlayer({
       clearTimeout(timer);
     };
   }, [heldPicture, videoRef]);
+
+  // Whether the video shows a frame of the current stream: false from a (re)start until the
+  // browser paints one, the cover hiding the black video in the meantime. `play` comes before
+  // that, and so does `playing` at times.
+  const [framePainted, setFramePainted] = useState(false);
+  const streamReady = shakaState.status === 'ready';
+  useEffect(() => {
+    setFramePainted(false);
+    const video = videoRef.current;
+    if (!video || !src || !streamReady) return undefined;
+    const painted = () => setFramePainted(true);
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const handle = video.requestVideoFrameCallback(painted);
+      return () => video.cancelVideoFrameCallback(handle);
+    }
+    video.addEventListener('playing', painted);
+    return () => video.removeEventListener('playing', painted);
+  }, [videoRef, src, streamReady]);
 
   // Live stats, refreshed every second while the Info tab is open.
   const { getLiveInfo } = shakaState;
@@ -260,6 +282,11 @@ export default function VideoPlayer({
   const showBigPlay = shakaState.status === 'ready' && (!media.started || autoplayBlocked || media.ended) && !loading;
   const failed = streamError || (shakaState.status === 'error' ? shakaState.error : null);
   const poster = artworkUrl(posterItem, 'background', 'background');
+  // Over the video while a stream starts; a restart covers the old stream's last frames too.
+  const covered = preparing || !framePainted;
+  const coverAt = coverTime ?? startTime ?? 0;
+  // The first second is mostly black, or a studio's logo: the background tells more there.
+  const coverPicture = coverAt >= 1 ? thumbnailUrl(previewThumbnails, coverAt) : null;
   const duration = media.duration || (durationHintMs ? durationHintMs / 1000 : 0);
   const remaining = Math.max(0, duration - media.currentTime);
   const scrubPicture =
@@ -293,7 +320,20 @@ export default function VideoPlayer({
         </div>
       )}
 
-      {!media.started && poster && <div className={styles.poster} style={{ backgroundImage: `url("${poster}")` }} />}
+      {covered && (poster || coverPicture) && (
+        <div className={styles.cover}>
+          {poster && <div className={styles.poster} style={{ backgroundImage: `url("${poster}")` }} />}
+          {coverPicture && (
+            <img
+              src={coverPicture}
+              alt=""
+              onError={(e) => {
+                e.currentTarget.hidden = true;
+              }}
+            />
+          )}
+        </div>
+      )}
 
       {/* click to play / pause, double-click for fullscreen */}
       <div

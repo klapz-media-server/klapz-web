@@ -93,13 +93,34 @@
   line-height: 1.45;
 }
 
+/* Over the black video while a stream starts: the item's background, and over it the preview
+   thumbnail of the time the stream starts at, blurred and dimmed like a dragged one. */
+.cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  pointer-events: none;
+  animation: fadeIn 0.6s var(--ease);
+}
+
+.cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  filter: blur(2px) brightness(0.55);
+  transform: scale(1.01);
+}
+
 .poster {
   position: absolute;
   inset: 0;
   background-size: cover;
   background-position: center;
   filter: brightness(0.45);
-  animation: fadeIn 0.6s var(--ease);
 }
 
 /* Click / double-click target over the whole picture. */
