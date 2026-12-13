@@ -233,6 +233,10 @@
   flex: 1;
 }
 
+.clients {
+  margin-bottom: 12px;
+}
+
 @media (max-width: 640px) {
   .plexChip {
     display: none;

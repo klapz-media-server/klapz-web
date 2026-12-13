@@ -15,6 +15,8 @@ let failed = 0;
 for (const file of ['queries', 'mutations']) {
   const mod = await import(`../src/graphql/${file}.js`);
   for (const [name, doc] of Object.entries(mod)) {
+    // Field lists shared between documents are exported as strings: only documents are validated.
+    if (doc?.kind !== 'Document') continue;
     const errors = validate(schema, doc);
     if (errors.length) { failed++; console.log(`✗ ${name}`); errors.forEach((e) => console.log('   ', e.message)); }
     else console.log(`✓ ${name}`);
